@@ -14,7 +14,7 @@
 //  No es acceso RAW al sensor. Ver docs/ARQUITECTURA.md.
 //
 
-import AVFoundation
+@preconcurrency import AVFoundation
 import CoreMedia
 
 nonisolated struct CaptureConfiguration: Sendable {
@@ -27,6 +27,10 @@ nonisolated struct CaptureConfiguration: Sendable {
     var saveEveryNthFrame: Int
     /// 0 = sin límite.
     var maxDurationMinutes: Int
+    /// Límite de resolución del formato (ancho × alto); 0 = sin límite.
+    var maxFormatPixels: Int = 0
+    /// Volver a fijar la exposición manual con la cámara ya en marcha.
+    var reapplyAfterStart: Bool = true
 }
 
 nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
@@ -43,6 +47,12 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
         }
     }
 
+    /// Exposición máxima ESTABLE medida en el iPhone 15 Pro Max (iOS 27.2.1, formato 4032×3024):
+    /// - 0.5 s: exposición real 0.5 s cada 0.5 s (ciclo útil 100 %), estable en pruebas de 60 s.
+    /// - 0.666 s: la cámara la cambia a 0.5 s de exposición cada 1 s (ciclo útil 50 %).
+    /// - ≥ 0.75 s: el servicio de cámara de iOS se reinicia (AVError -11819).
+    static let maxStableExposureSeconds = 0.5
+
     typealias FrameHandler = @Sendable (CMSampleBuffer) -> Void
     typealias DropHandler = @Sendable () -> Void
 
@@ -54,6 +64,10 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
     // Solo se leen y escriben en frameQueue.
     private var onFrame: FrameHandler?
     private var onDrop: DropHandler?
+
+    // Solo se usan en sessionQueue.
+    private var device: AVCaptureDevice?
+    private var manualExposure: (duration: CMTime, iso: Float)?
 
     /// Configura la cámara y arranca la sesión. Devuelve lo que realmente quedó aplicado.
     func start(config: CaptureConfiguration,
@@ -68,6 +82,10 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
                         self.onDrop = onDrop
                     }
                     self.session.startRunning()
+                    // Prueba real (2026-12-02): si la exposición manual se fija solo antes de
+                    // startRunning, al arrancar la cámara vuelve a la autoexposición (el EXIF
+                    // mostró 1/120 s → 1/2 s subiendo solo). Se vuelve a fijar ya en marcha.
+                    if config.reapplyAfterStart { self.reapplyManualControls() }
                     continuation.resume(returning: applied)
                 } catch {
                     continuation.resume(throwing: error)
@@ -122,7 +140,8 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
             stabilizationOff = connection.preferredVideoStabilizationMode == .off
         }
 
-        guard let format = Self.bestFormat(for: device) else { throw EngineError.noSuitableFormat }
+        guard let format = Self.bestFormat(for: device, maxPixels: config.maxFormatPixels) else { throw EngineError.noSuitableFormat }
+        Self.log(format: format)
 
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
@@ -134,19 +153,20 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
         let range = format.videoSupportedFrameRateRanges.max { $0.maxFrameDuration.seconds < $1.maxFrameDuration.seconds }
         let minFrame = range?.minFrameDuration.seconds ?? 1.0 / 30
         let maxFrame = range?.maxFrameDuration.seconds ?? 1.0 / 30
-        let frameSeconds = min(max(config.exposureSeconds, minFrame), maxFrame)
+        let frameSeconds = min(max(min(config.exposureSeconds, Self.maxStableExposureSeconds), minFrame), maxFrame)
         let frameDuration = range.map { frameSeconds >= maxFrame ? $0.maxFrameDuration : CMTime(seconds: frameSeconds, preferredTimescale: 1_000_000) }
             ?? CMTime(value: 1, timescale: 30)
         device.activeVideoMinFrameDuration = frameDuration
         device.activeVideoMaxFrameDuration = frameDuration
 
-        let exposureSeconds = min(max(config.exposureSeconds, format.minExposureDuration.seconds),
+        let exposureSeconds = min(max(min(config.exposureSeconds, Self.maxStableExposureSeconds), format.minExposureDuration.seconds),
                                   format.maxExposureDuration.seconds,
                                   frameDuration.seconds)
         let exposure = exposureSeconds >= format.maxExposureDuration.seconds
             ? format.maxExposureDuration
             : CMTime(seconds: exposureSeconds, preferredTimescale: 1_000_000)
 
+        print("[CosmoPix] Pedido: exposición \(config.exposureSeconds) s → duración de frame \(frameDuration.seconds) s, exposición \(exposure.seconds) s")
         let iso: Float = switch config.isoMode {
         case .maximum: format.maxISO
         case .medium: (format.minISO + format.maxISO) / 2
@@ -175,6 +195,8 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
         if device.isExposureModeSupported(.custom) {
             device.setExposureModeCustom(duration: exposure, iso: iso, completionHandler: nil)
         }
+        self.device = device
+        self.manualExposure = (exposure, iso)
 
         let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
         return AppliedCaptureSettings(
@@ -193,10 +215,37 @@ nonisolated final class CaptureEngine: NSObject, AVCaptureVideoDataOutputSampleB
         )
     }
 
+    /// Vuelve a fijar exposición/ISO manuales, foco y balance de blancos con la sesión en marcha.
+    private func reapplyManualControls() {
+        guard let device, let manualExposure else { return }
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            if device.isExposureModeSupported(.custom) {
+                device.setExposureModeCustom(duration: manualExposure.duration, iso: manualExposure.iso, completionHandler: nil)
+                print("[CosmoPix] Exposición manual reaplicada: \(manualExposure.duration.seconds) s ISO \(manualExposure.iso)")
+            }
+            if device.isFocusModeSupported(.locked) { device.focusMode = .locked }
+            if device.isWhiteBalanceModeSupported(.locked) { device.whiteBalanceMode = .locked }
+        } catch {
+            print("[CosmoPix] No se pudo volver a fijar la exposición: \(error)")
+        }
+    }
+
+    private static func log(format: AVCaptureDevice.Format) {
+        let d = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+        let ranges = format.videoSupportedFrameRateRanges.map { String(format: "%.2f–%.0f fps", $0.minFrameRate, $0.maxFrameRate) }
+        print("[CosmoPix] Formato: \(d.width)x\(d.height) exp \(format.minExposureDuration.seconds)–\(format.maxExposureDuration.seconds) s ISO \(format.minISO)–\(format.maxISO) rangos \(ranges) binned=\(format.isVideoBinned)")
+    }
+
     /// Formato 420f con mayor exposición máxima; a igualdad, el de mayor resolución.
-    static func bestFormat(for device: AVCaptureDevice) -> AVCaptureDevice.Format? {
+    static func bestFormat(for device: AVCaptureDevice, maxPixels: Int = 0) -> AVCaptureDevice.Format? {
         device.formats
             .filter { CMFormatDescriptionGetMediaSubType($0.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange }
+            .filter {
+                let d = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+                return maxPixels == 0 || Int(d.width) * Int(d.height) <= maxPixels
+            }
             .max { a, b in
                 let ea = a.maxExposureDuration.seconds, eb = b.maxExposureDuration.seconds
                 if ea != eb { return ea < eb }

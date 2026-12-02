@@ -13,6 +13,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(CameraAuthorization.self) private var camera
     @Environment(DeviceMonitor.self) private var device
+    @Environment(CaptureController.self) private var capture
+    @Environment(SessionStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -25,6 +27,7 @@ struct ContentView: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
+        .task { await AutoTest.runIfRequested(camera: camera, capture: capture, store: store) }
         .onChange(of: scenePhase) { _, phase in
             // El usuario pudo cambiar el permiso en Ajustes del sistema.
             if phase == .active {

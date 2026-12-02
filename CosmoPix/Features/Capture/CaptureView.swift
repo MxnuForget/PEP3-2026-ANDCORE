@@ -73,9 +73,7 @@ struct CaptureView: View {
                     Text("1/30 s").tag(1.0 / 30)
                     Text("1/10 s").tag(0.1)
                     Text("1/4 s").tag(0.25)
-                    Text("1/2 s").tag(0.5)
-                    Text("1 s").tag(1.0)
-                    Text("Máxima").tag(60.0)
+                    Text("1/2 s (máx. estable)").tag(0.5)
                 }
             }
             LabeledContent("Ganancia (ISO)") {
@@ -98,7 +96,7 @@ struct CaptureView: View {
                     Text("3 h").tag(180)
                 }
             }
-            Text("La exposición se limita al máximo que permita la cámara. Los valores realmente aplicados se muestran al iniciar.")
+            Text("Máximo estable medido en el iPhone 15 Pro Max: 0.5 s. Con exposiciones mayores el servicio de cámara de iOS se reinicia. Los primeros ~10 frames usan autoexposición mientras la cámara aplica el modo manual.")
                 .font(.footnote)
                 .foregroundStyle(Theme.secondaryText)
         }
@@ -142,6 +140,11 @@ struct CaptureView: View {
         Panel(title: capture.isRunning ? "Sesión en curso" : "Última sesión", systemImage: "waveform.path.ecg") {
             if capture.lightLeakSuspected {
                 Label("Posible entrada de luz: revisa que la cámara esté bien tapada.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.warn)
+            }
+            if capture.exposureMismatch {
+                Label("La exposición real no coincide con la configurada: la cámara no respeta el modo manual.", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.warn)
             }
