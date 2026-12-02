@@ -44,6 +44,7 @@ Procedimiento experimental:
 | MacBook Pro 2019 (Intel i9, 32 GB) | Equipo de desarrollo |
 | Xcode 26.6 | Entorno de desarrollo y compilación |
 | Swift + SwiftUI | Lenguaje e interfaz |
+| Swift Charts | Gráficos estadísticos |
 | AVFoundation | Acceso a la cámara, control manual de exposición e ISO |
 | Accelerate (vDSP) | Procesamiento numérico rápido de los píxeles |
 | Core Image | Procesamiento de imágenes (detección, próximas etapas) |
@@ -59,7 +60,7 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
 | **1. Aplicación funcional** | ✅ Completa | Navegación con 5 pestañas y Ajustes, Dashboard con datos reales del dispositivo (estado térmico, batería, almacenamiento), permiso de cámara, inventario de los parámetros reales de cada cámara (ISO, exposición, resoluciones). |
 | **2. Captura experimental** | ✅ Completa y **verificada en el iPhone 15 Pro Max** | Sesiones de dark frames con exposición e ISO manuales; foco y balance de blancos bloqueados; estabilización y HDR desactivados; estadísticas por frame; guardado en CSV y PNG sin pérdida; historial de sesiones. |
 | **3. Detección de eventos** | ✅ Completa, verificada con eventos sintéticos y en el iPhone | Umbral calibrado con datos reales (≥ 30 y ≥ media + 5σ), agrupación de píxeles vecinos, clasificación puntual / traza por alargamiento, mapa persistente de píxeles calientes, `events.csv` y recortes PNG de cada evento. |
-| 4. Estadísticas | ⏳ Pendiente | Conteo de eventos, tasas por sesión, gráficos. |
+| **4. Estadísticas** | ✅ Completa, verificada contra SciPy | Tasa por minuto con intervalo de confianza exacto de Poisson, prueba de dispersión y χ² de bondad de ajuste, histogramas, evolución del fondo y comparación de tasas entre sesiones (Swift Charts). |
 | 5. Pruebas reales | ⏳ Pendiente | Pruebas en el iPhone 15 Pro Max y documentación de resultados. |
 
 ### Lo que ya se verificó
@@ -82,6 +83,10 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
   descartados por ser píxeles calientes, **0 eventos candidatos**. Es coherente con la tasa baja
   observada (≈ 0.4/min); para medirla bien se necesitan sesiones largas (próxima etapa).
 
+- **Estadística (Etapa 4)**: intervalos de confianza, pruebas χ² y de dispersión comparados con
+  SciPy: coinciden hasta 12 decimales. Pantalla probada con la sesión real y con una sesión
+  sintética de Poisson de 60 minutos.
+
 Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
 ## 📱 Pantallas
@@ -91,7 +96,7 @@ Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-re
 | **Dashboard** | Estado del dispositivo y del sensor, resumen de sesiones |
 | **Captura** | Configuración experimental, iniciar o detener sesión, telemetría en vivo, parámetros aplicados |
 | **Detección** | Eventos candidatos de cada sesión: recortes ampliados, posición, tamaño, pico, tipo (puntual / traza) y tasa por minuto |
-| **Análisis** | Estadísticas (Etapa 4) |
+| **Análisis** | Tasa con IC 95 %, ¿siguen una distribución de Poisson?, características de los candidatos, fondo del sensor, comparación entre sesiones |
 | **Historial** | Sesiones guardadas, detalle y exportación del CSV |
 | **Ajustes** | Umbral absoluto, k·σ, tamaño mínimo y limitaciones del método |
 
@@ -108,6 +113,7 @@ CosmoPix/
 │   ├── Modules/
 │   │   ├── SensorCapture/     Módulo 1: cámara, permisos, motor de captura
 │   │   ├── ParticleDetection/ Módulo 2: detector de eventos candidatos y píxeles calientes
+│   │   ├── EventAnalysis/     Módulo 3: estadística de Poisson (IC, dispersión, χ²)
 │   │   └── AndcoreData/       Módulo 4: sesiones, grabador de frames, almacenamiento
 │   └── Features/              Pantallas (Dashboard, Captura, Historial, Ajustes…)
 └── docs/
@@ -115,7 +121,7 @@ CosmoPix/
     └── anexos/                Material para los anexos del informe
 ```
 
-El módulo 3 (Event Analysis, estadísticas) se agregará en la próxima etapa.
+El módulo 3 (Event Analysis) contiene la estadística de Poisson y el análisis de cada sesión.
 
 ## 💾 Datos que genera (formato para ANDCORE)
 

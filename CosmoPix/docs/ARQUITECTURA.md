@@ -24,7 +24,9 @@ CosmoPix/
 │   │   ├── DetectionModels.swift       Parámetros, eventos candidatos, resumen, mapa de píxeles calientes
 │   │   ├── ParticleDetector.swift      Umbral, agrupación de píxeles vecinos, alargamiento, píxeles calientes
 │   │   └── EventStore.swift            Lectura/escritura de events.csv
-│   ├── EventAnalysis/         Módulo 3 — pendiente (Prioridad 4)
+│   ├── EventAnalysis/         Módulo 3
+│   │   ├── PoissonStatistics.swift     Poisson, χ², IC exacto de Garwood, dispersión, bondad de ajuste
+│   │   └── SessionAnalysis.swift       Tasa, conteos por intervalo, distribuciones y fondo de una sesión
 │   └── AndcoreData/           Módulo 4
 │       ├── ExperimentSession.swift     Modelo de sesión (session.json)
 │       ├── SessionRecorder.swift       Estadísticas por frame (vDSP), frames.csv y PNG sin pérdida
@@ -34,7 +36,8 @@ CosmoPix/
     ├── Capture/               2. Cámara y configuración experimental
     ├── Detection/             3. Eventos candidatos por sesión, con recortes de imagen
     ├── History/               5. Historial y detalle de sesiones, exportar CSV
-    ├── PendingScreens.swift   4. Análisis (por implementar)
+    ├── Analysis/              4. Estadística: tasa con IC, ajuste a Poisson, gráficos, comparación de sesiones
+    ├── PendingScreens.swift   (vacío: ya no quedan pantallas provisionales)
     └── Settings/              6. Parámetros de detección y limitaciones
 ```
 
@@ -176,6 +179,33 @@ La tasa se calcula sobre la **exposición efectiva** = frames analizados × expo
   la tasa con un error razonable (Prioridades 4 y 5). Que la tasa observada sea menor que la
   estimación de 1–3/min puede deberse a la reducción de ruido del ISP y a la eficiencia del sensor.
 
+## Análisis estadístico (Prioridad 4)
+
+Implementado sin dependencias (Swift + Swift Charts), en `Modules/EventAnalysis`.
+
+| Cálculo | Método |
+|---|---|
+| Tasa | λ̂ = k / T, con T = frames analizados × exposición (solo eventos que no son píxeles calientes) |
+| IC 95 % de la tasa | Exacto de Garwood: [½·χ²(0.025; 2k), ½·χ²(0.975; 2k+2)] / T. Con k = 0 da la cota superior |
+| Conteos por intervalo | Intervalos de 30 s a 10 min; solo los completos (≥ 90 % de los frames del intervalo más lleno) |
+| ¿Es Poisson? (1) | Índice de dispersión D = Σ(xᵢ − x̄)²/x̄ ~ χ²(n − 1), prueba bilateral |
+| ¿Es Poisson? (2) | χ² de bondad de ajuste, clases agrupadas hasta frecuencia esperada ≥ 5, gl = clases − 2 |
+| Comparación de sesiones | Homogeneidad de tasas de Poisson: χ² = Σ(kᵢ − λ̂Tᵢ)²/(λ̂Tᵢ), gl = sesiones − 1; aviso si algún λ̂Tᵢ < 5 |
+| Gráficos | Conteos en el tiempo, observado vs. Poisson, pico, tamaño, alargamiento vs. tamaño, media/σ/máximo del fondo, tasas con IC |
+
+La gamma incompleta regularizada (serie + fracción continua de Lentz) y los cuantiles χ² (bisección)
+están programados a mano.
+
+### Verificación
+- Todas las funciones comparadas con **SciPy 1.17**: IC de Garwood (k = 0, 1, 2, 5, 10, 50), CDF y
+  cuantiles χ², pmf/cdf de Poisson, índice de dispersión y bondad de ajuste. Coinciden hasta ~10⁻¹².
+- Pantalla probada en el simulador con la sesión real de 3 min (0 candidatos → tasa 0, IC 0–1.25/min)
+  y con una **sesión de prueba sintética** (60 min, proceso de Poisson con λ = 1.5/min, generada solo
+  para la prueba y borrada después): la app dio 1.50/min, IC 1.21–1.85, D = 79.3 (p = 0.080),
+  χ² = 9.95 (p = 0.007), idénticos a SciPy. El χ² rechazó una muestra que sí era Poisson: es el
+  error tipo I esperado con α = 0.05, y la app lo explica en el texto de conclusión.
+- Se corrigió durante la prueba: las barras con ancho relativo no se dibujaban en ejes numéricos.
+
 ## Limitaciones técnicas
 
 1. **El video no es el sensor sin procesar.** `AVCaptureVideoDataOutput` entrega frames ya
@@ -202,5 +232,5 @@ La tasa se calcula sobre la **exposición efectiva** = frames analizados × expo
 1. ✅ Estructura, navegación, dashboard, permisos e inventario real de cámaras.
 2. ✅ Captura: sesión AVFoundation con ISO y exposición bloqueados, dark frames, guardado y metadatos. **Verificada en el iPhone 15 Pro Max** (5 min estables).
 3. ✅ Detección: umbral absoluto + k·σ, agrupación de píxeles vecinos, alargamiento, mapa de píxeles calientes. Verificada con eventos sintéticos sobre frames reales y en una sesión real de 3 min.
-4. ⏳ Estadísticas e historial de sesiones.
+4. ✅ Estadísticas: tasa con IC exacto, ajuste a Poisson (dispersión y χ²), distribuciones, fondo y comparación entre sesiones. Verificadas contra SciPy.
 5. ⏳ Pruebas en el iPhone 15 Pro Max y documentación de resultados.
