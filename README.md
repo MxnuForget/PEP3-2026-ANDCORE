@@ -9,7 +9,9 @@ Universidad Privada Franz Tamayo (Unifranz), Cochabamba · 2026
 
 ANDCORE es un proyecto que busca estudiar eventos astronómicos que se puedan observar desde Cochabamba. La idea es reunir información del cielo y utilizar programación y estadística para analizar los datos y, más adelante, estimar la posibilidad de observar ciertos eventos.
 
-El proyecto se está realizando por etapas. Primero trabajamos en preparar la Raspberry Pi y dejar listo el entorno para poder continuar con el desarrollo. Todavía estamos buscando una cámara compatible para empezar con las pruebas de captura del cielo.
+El proyecto se está realizando por etapas. Primero trabajamos en preparar la Raspberry Pi y dejar listo el entorno para poder continuar con el desarrollo. Todavía estamos buscando una cámara compatible para la Raspberry Pi.
+
+Mientras tanto, desarrollamos **[CosmoPix](CosmoPix/)**, una aplicación iOS propia programada en Xcode que **usa la cámara del iPhone en lugar de la cámara de la Raspberry Pi**. Con ella se aprovecha el sensor CMOS del iPhone 15 Pro Max para registrar posibles eventos de partículas cósmicas.
 
 ## Avance del proyecto
 
@@ -25,10 +27,55 @@ Hasta el momento se trabajó en la preparación inicial del equipo:
 | Entorno virtual | Se creó y activó el entorno virtual `.venv` dentro de la carpeta de trabajo. |
 | Herramientas | Se instalaron o comprobaron Git 2.47.3, `python3-venv`, `python3-pip` y `python3-dev`. |
 | Organización | Se creó la estructura inicial de carpetas para separar las distintas partes del proyecto. |
-| Cámara | Seguimos buscando una cámara que sea compatible con la Raspberry Pi 4. |
+| Cámara | Seguimos buscando una cámara compatible con la Raspberry Pi 4. Como alternativa se usa la cámara del iPhone mediante la app CosmoPix. |
+| App móvil CosmoPix | App iOS con interfaz, permisos de cámara y captura de *dark frames* con exposición e ISO manuales; guarda CSV y PNG. Falta la prueba con la cámara real del iPhone. |
 | Programación | El grupo continúa trabajando en el desarrollo del código Python. |
 
 Por ahora, el avance corresponde principalmente a la preparación del hardware y del entorno de trabajo. Los módulos del observatorio todavía deben desarrollarse y probarse.
+
+## 📱 CosmoPix: la cámara del iPhone como sensor
+
+**Responsable:** Emanuel Flores Torrico · **Carpeta:** [`CosmoPix/`](CosmoPix/)
+
+### La idea
+Como todavía no tenemos una cámara compatible para la Raspberry Pi, decidimos usar el sensor de imagen que ya tenemos: el de un **iPhone 15 Pro Max**. Para eso se programa una aplicación propia en **Xcode (Swift + SwiftUI)**.
+
+### La propuesta
+Con la cámara **completamente tapada**, el sensor CMOS no recibe luz. Si aun así se encienden píxeles, una de las causas posibles es el paso de **partículas cargadas**, como los muones de rayos cósmicos. Es el mismo principio que usa el proyecto científico CREDO. CosmoPix:
+
+1. Captura **imágenes oscuras (dark frames)** con exposición e ISO fijos.
+2. Mide los píxeles de cada imagen y guarda los datos (CSV + PNG sin pérdida).
+3. Más adelante detectará agrupaciones de píxeles brillantes como **eventos candidatos** y calculará estadísticas.
+
+Un píxel brillante no siempre es una partícula: también puede ser ruido térmico o un píxel defectuoso. Por eso hablamos de **eventos candidatos** y la validación estadística es parte del proyecto, lo que conecta con la materia de Probabilidad y Estadística.
+
+### Avance
+| Etapa | Estado |
+|---|---|
+| 1. App funcional (interfaz, navegación, permisos, datos del dispositivo) | ✅ Completa |
+| 2. Captura de dark frames y guardado de datos | ✅ Implementada, falta probar en el iPhone |
+| 3. Detección de eventos candidatos | ⏳ Pendiente |
+| 4. Estadísticas e historial | ⏳ En parte (historial listo) |
+| 5. Pruebas reales en el iPhone 15 Pro Max | ⏳ Pendiente |
+
+### Herramientas
+iPhone 15 Pro Max · MacBook Pro · Xcode 26.6 · Swift · SwiftUI · AVFoundation · Accelerate · Core Image · Git y GitHub
+
+Los datos que genera la app (CSV y PNG) se podrán copiar a la Raspberry Pi y analizar con Python y OpenCV. Esa integración **todavía no está hecha**.
+
+Toda la documentación de la app está en el [README de CosmoPix](CosmoPix/README.md) y en su [arquitectura](CosmoPix/docs/ARQUITECTURA.md).
+
+## Organización del repositorio
+
+```text
+PEP3-2026-ANDCORE/
+├── ANDCORE/          Documento del proyecto, presentación y planificación (Gantt)
+├── docs/             Configuración y evidencias de la Raspberry Pi
+├── CosmoPix/         App iOS (Xcode) que usa la cámara del iPhone como sensor
+└── README.md
+```
+
+El código de la Raspberry Pi (Python) se agregará en su propia carpeta cuando esté listo.
 
 ## Trabajo realizado en la Raspberry Pi
 
@@ -76,13 +123,15 @@ Esta es la estructura que se preparó en la Raspberry Pi para organizar el traba
 | Git 2.47.3 y GitHub | Control de versiones y almacenamiento del proyecto. |
 | Ventilador y disipadores | Ayudan a mantener la temperatura del equipo. |
 
+Para la app móvil se utilizan además un **iPhone 15 Pro Max**, **Xcode 26.6**, **Swift / SwiftUI**, **AVFoundation** y **Accelerate** (ver [CosmoPix](CosmoPix/)).
+
 Para las siguientes etapas se tiene previsto trabajar con herramientas como OpenCV, NumPy, pandas, SciPy, Matplotlib y Streamlit. También se considera utilizar información abierta de NASA y NOAA. Su integración se realizará conforme avance el desarrollo.
 
 ## Integrantes y responsabilidades
 
 | Integrante | Responsabilidad |
 |---|---|
-| Emanuel Flores Torrico | Hardware y captura. |
+| Emanuel Flores Torrico | Hardware y captura. Desarrollo de la app CosmoPix. |
 | Jhenny Puma Velásquez | Investigación y desarrollo. |
 | Marcelo Andrés Gantier Rodríguez | Dashboard. |
 
@@ -102,6 +151,9 @@ Cuando estén implementadas, se agregarán aquí las instrucciones para instalar
 
 ## Próximas tareas
 
+- Probar la captura de CosmoPix con la cámara real del iPhone 15 Pro Max.
+- Implementar en CosmoPix la detección de eventos candidatos y sus estadísticas.
+- Definir cómo pasar los datos de CosmoPix (CSV y PNG) a la Raspberry Pi.
 - Elegir y probar una cámara compatible con la Raspberry Pi 4.
 - Realizar las primeras pruebas de captura de imágenes.
 - Continuar desarrollando los módulos en Python.
