@@ -24,6 +24,9 @@ final class CaptureController {
     /// Valor heurístico: hay que calibrarlo con datos reales del dispositivo.
     static let lightLeakThreshold: Float = 25
 
+    /// Frames iniciales en los que la cámara aún no aplica el modo manual (medido: ~8).
+    static let settlingFrames = 10
+
     private(set) var phase: Phase = .idle
     private(set) var current: ExperimentSession?
     private(set) var frames = 0
@@ -39,6 +42,14 @@ final class CaptureController {
     var isBusy: Bool { phase == .starting || phase == .stopping }
     var elapsed: TimeInterval { current.map { now.timeIntervalSince($0.startDate) } ?? 0 }
     var lightLeakSuspected: Bool { isRunning && frames > 0 && lastMean > Self.lightLeakThreshold }
+
+    /// La exposición real del frame (EXIF) difiere más de un 5 % de la aplicada:
+    /// la cámara no está respetando el modo manual y esos frames no son comparables.
+    var exposureMismatch: Bool {
+        // Los primeros frames llegan con la autoexposición mientras la cámara aplica el modo manual.
+        guard isRunning, frames > Self.settlingFrames, let real = lastExposure, let target = current?.settings.exposureSeconds, target > 0 else { return false }
+        return abs(real - target) / target > 0.05
+    }
 
     private let engine = CaptureEngine()
     private var recorder: SessionRecorder?
@@ -142,6 +153,9 @@ final class CaptureController {
         lastExposure = stats.exposureSeconds
         lastISO = stats.iso
         if stats.saved { saved += 1 }
+        if stats.index < 10 || stats.index % 30 == 0 {
+            print("[CosmoPix] frame \(stats.index): exp=\(stats.exposureSeconds ?? -1) s ISO=\(stats.iso ?? -1) media=\(stats.mean) max=\(stats.max)")
+        }
     }
 
     private func startTicker() {
@@ -163,17 +177,36 @@ final class CaptureController {
     /// En ese caso la sesión se cierra y queda registrado el motivo.
     private func observeInterruptions() {
         let center = NotificationCenter.default
-        let names: [(Notification.Name, String)] = [
-            (AVCaptureSession.wasInterruptedNotification, "Interrumpida por el sistema (app en segundo plano, llamada u otra app usando la cámara)"),
-            (AVCaptureSession.runtimeErrorNotification, "Error de la cámara durante la captura"),
-        ]
-        observers = names.map { name, reason in
-            center.addObserver(forName: name, object: engine.session, queue: .main) { [weak self] _ in
+        let names = [AVCaptureSession.wasInterruptedNotification, AVCaptureSession.runtimeErrorNotification]
+        observers = names.map { name in
+            center.addObserver(forName: name, object: engine.session, queue: .main) { [weak self] notification in
+                let reason = Self.describe(notification)
+                print("[CosmoPix] \(reason)")
                 Task { @MainActor in
                     await self?.stop(reason: reason, thermalState: ProcessInfo.processInfo.thermalState.label)
                 }
             }
         }
+    }
+
+    /// Motivo detallado (con código) para poder diagnosticar cortes en pruebas reales.
+    nonisolated private static func describe(_ notification: Notification) -> String {
+        if notification.name == AVCaptureSession.runtimeErrorNotification {
+            guard let error = notification.userInfo?[AVCaptureSessionErrorKey] as? NSError else {
+                return "Error de la cámara (sin detalle)"
+            }
+            return "Error de la cámara (código \(error.code): \(error.localizedDescription))"
+        }
+        let raw = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
+        let reason = raw.flatMap(AVCaptureSession.InterruptionReason.init(rawValue:))
+        let text: String = switch reason {
+        case .videoDeviceNotAvailableInBackground: "la app pasó a segundo plano o se bloqueó la pantalla"
+        case .audioDeviceInUseByAnotherClient, .videoDeviceInUseByAnotherClient: "otra app está usando la cámara"
+        case .videoDeviceNotAvailableWithMultipleForegroundApps: "varias apps en pantalla"
+        case .videoDeviceNotAvailableDueToSystemPressure: "presión del sistema (temperatura o energía)"
+        default: "motivo \(raw.map(String.init) ?? "desconocido")"
+        }
+        return "Interrumpida por el sistema: \(text)"
     }
 
     private func removeObservers() {

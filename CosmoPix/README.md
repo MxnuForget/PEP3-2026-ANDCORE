@@ -52,22 +52,30 @@ Procedimiento experimental:
 
 Sin dependencias externas: todo se hace con frameworks de Apple.
 
-## 📊 Avance (2 de diciembre de 2026)
+## 📊 Avance (actualizado el 2 de diciembre de 2026)
 
 | Etapa | Estado | Detalle |
 |---|---|---|
 | **1. Aplicación funcional** | ✅ Completa | Navegación con 5 pestañas y Ajustes, Dashboard con datos reales del dispositivo (estado térmico, batería, almacenamiento), permiso de cámara, inventario de los parámetros reales de cada cámara (ISO, exposición, resoluciones). |
-| **2. Captura experimental** | ✅ Implementada · ⏳ falta probar en el iPhone | Sesiones de dark frames con exposición e ISO manuales; foco y balance de blancos bloqueados; estabilización y HDR desactivados; estadísticas por frame; guardado en CSV y PNG sin pérdida; historial de sesiones. |
+| **2. Captura experimental** | ✅ Completa y **verificada en el iPhone 15 Pro Max** | Sesiones de dark frames con exposición e ISO manuales; foco y balance de blancos bloqueados; estabilización y HDR desactivados; estadísticas por frame; guardado en CSV y PNG sin pérdida; historial de sesiones. |
 | 3. Detección de eventos | ⏳ Pendiente | Umbral estadístico (media + k·σ), agrupación de píxeles vecinos, mapa de píxeles calientes. |
 | 4. Estadísticas | ⏳ Pendiente | Conteo de eventos, tasas por sesión, gráficos. |
 | 5. Pruebas reales | ⏳ Pendiente | Pruebas en el iPhone 15 Pro Max y documentación de resultados. |
 
 ### Lo que ya se verificó
 - La app compila sin errores ni warnings, tanto para el simulador como para el iPhone.
-- Interfaz, permiso de cámara y navegación probados en el simulador (iPhone 17 Pro Max, iOS 26.5).
+- Interfaz, permiso de cámara y navegación probados en el simulador y en el iPhone.
 - El grabador de frames se probó con frames sintéticos: media, máximo, CSV y PNG coinciden
   **píxel por píxel** con los valores esperados.
-- **Aún no se probó la captura con la cámara real.** El simulador no tiene cámaras.
+- **Probada en el iPhone 15 Pro Max real** (iOS 27.2.1), con la cámara tapada con cinta aislante:
+  sesión de **5 minutos estable**, 602 frames, 0 descartados, exposición **0.5 s** e ISO **12 500**
+  bloqueados y **ciclo útil del 100 %**.
+- Se encontraron y corrigieron dos problemas reales: la cámara volvía a la autoexposición y el
+  servicio de cámara de iOS se reiniciaba con exposiciones de 0.75 s o más. El máximo estable es **0.5 s**.
+- Aparecieron los **primeros frames con píxeles brillantes** (241 y 170 sobre un fondo de 0.24/255),
+  que se analizarán con el detector de la Etapa 3.
+
+Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
 ## 📱 Pantallas
 
@@ -132,7 +140,7 @@ img = cv2.imread("frames/frame_000000.png", cv2.IMREAD_UNCHANGED)  # valores 0�
 - **No es acceso RAW al sensor.** En modo video, iOS entrega frames procesados por el ISP (reducción
   de ruido, etc.). Eso puede atenuar señales débiles. Se estudiará la captura RAW (DNG) como modo
   comparativo.
-- **La exposición máxima está limitada** por el formato de la cámara. La app muestra el valor real.
+- **La exposición máxima estable es 0.5 s.** Aunque iOS anuncia hasta 1 s, con 0.75 s o más el servicio de cámara se reinicia.
 - **El ruido térmico aumenta con la temperatura.** Por eso cada sesión registra el estado térmico.
 - **iOS detiene la cámara si la app pasa a segundo plano.** La sesión se cierra y queda registrado
   el motivo.

@@ -18,7 +18,7 @@ enum AppSettings {
         static let saveCandidateFrames = "data.saveCandidateFrames"
 
         /// Exposición solicitada por frame (s). Se limita al máximo que permita el formato.
-        static let exposureSeconds = "capture.exposureSeconds"
+        static let exposureSeconds = "capture.exposureSeconds.v2"
         /// Ganancia: máximo, medio o mínimo del rango del formato.
         static let isoMode = "capture.isoMode"
         /// Guardar 1 de cada N frames como PNG.
@@ -32,7 +32,7 @@ enum AppSettings {
         static let minClusterPixels = 2
         static let saveCandidateFrames = true
 
-        static let exposureSeconds = 1.0
+        static let exposureSeconds = 0.5
         static let isoMode = CaptureConfiguration.ISOMode.maximum.rawValue
         static let saveEveryNthFrame = 10
         static let maxDurationMinutes = 0
