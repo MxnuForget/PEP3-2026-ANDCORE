@@ -28,7 +28,7 @@ Hasta el momento se trabajó en la preparación inicial del equipo:
 | Herramientas | Se instalaron o comprobaron Git 2.47.3, `python3-venv`, `python3-pip` y `python3-dev`. |
 | Organización | Se creó la estructura inicial de carpetas para separar las distintas partes del proyecto. |
 | Cámara | Seguimos buscando una cámara compatible con la Raspberry Pi 4. Como alternativa se usa la cámara del iPhone mediante la app CosmoPix. |
-| App móvil CosmoPix | App iOS con interfaz, permisos de cámara y captura de *dark frames* con exposición e ISO manuales; guarda CSV y PNG. Falta la prueba con la cámara real del iPhone. |
+| App móvil CosmoPix | App iOS instalada y probada en el iPhone 15 Pro Max: captura *dark frames* de forma estable (5 min, 602 frames, exposición 0.5 s, ISO 12 500) y guarda CSV y PNG. Ya aparecieron los primeros frames con píxeles brillantes. |
 | Programación | El grupo continúa trabajando en el desarrollo del código Python. |
 
 Por ahora, el avance corresponde principalmente a la preparación del hardware y del entorno de trabajo. Los módulos del observatorio todavía deben desarrollarse y probarse.
@@ -53,13 +53,15 @@ Un píxel brillante no siempre es una partícula: también puede ser ruido térm
 | Etapa | Estado |
 |---|---|
 | 1. App funcional (interfaz, navegación, permisos, datos del dispositivo) | ✅ Completa |
-| 2. Captura de dark frames y guardado de datos | ✅ Implementada, falta probar en el iPhone |
+| 2. Captura de dark frames y guardado de datos | ✅ Completa y verificada en el iPhone 15 Pro Max |
 | 3. Detección de eventos candidatos | ⏳ Pendiente |
 | 4. Estadísticas e historial | ⏳ En parte (historial listo) |
 | 5. Pruebas reales en el iPhone 15 Pro Max | ⏳ Pendiente |
 
 ### Herramientas
 iPhone 15 Pro Max · MacBook Pro · Xcode 26.6 · Swift · SwiftUI · AVFoundation · Accelerate · Core Image · Git y GitHub
+
+**Primera prueba real (2 de diciembre):** con la cámara tapada con cinta aislante, el iPhone registró 602 imágenes oscuras en 5 minutos sin perder ninguna. El fondo quedó casi negro (0.24 sobre 255) y dos imágenes mostraron píxeles muy brillantes (241 y 170), posibles eventos que se analizarán en la etapa de detección. También se descubrió que la exposición máxima estable del iPhone es de 0.5 s. Todo está documentado en las [pruebas reales](CosmoPix/docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
 Los datos que genera la app (CSV y PNG) se podrán copiar a la Raspberry Pi y analizar con Python y OpenCV. Esa integración **todavía no está hecha**.
 
@@ -151,7 +153,6 @@ Cuando estén implementadas, se agregarán aquí las instrucciones para instalar
 
 ## Próximas tareas
 
-- Probar la captura de CosmoPix con la cámara real del iPhone 15 Pro Max.
 - Implementar en CosmoPix la detección de eventos candidatos y sus estadísticas.
 - Definir cómo pasar los datos de CosmoPix (CSV y PNG) a la Raspberry Pi.
 - Elegir y probar una cámara compatible con la Raspberry Pi 4.
