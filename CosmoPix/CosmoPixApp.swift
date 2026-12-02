@@ -9,9 +9,19 @@ import SwiftUI
 
 @main
 struct CosmoPixApp: App {
+    // Servicios compartidos por todas las pantallas.
+    @State private var camera = CameraAuthorization()
+    @State private var device = DeviceMonitor()
+    @State private var capture = CaptureController()
+    @State private var store = SessionStore()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(camera)
+                .environment(device)
+                .environment(capture)
+                .environment(store)
         }
     }
 }
