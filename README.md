@@ -63,7 +63,7 @@ iPhone 15 Pro Max · MacBook Pro · Xcode 26.6 · Swift · SwiftUI · AVFoundati
 
 **Primera prueba real (2 de diciembre):** con la cámara tapada con cinta aislante, el iPhone registró 602 imágenes oscuras en 5 minutos sin perder ninguna. El fondo quedó casi negro (0.24 sobre 255) y dos imágenes mostraron píxeles muy brillantes (241 y 170), posibles eventos que se analizarán en la etapa de detección. También se descubrió que la exposición máxima estable del iPhone es de 0.5 s. Todo está documentado en las [pruebas reales](CosmoPix/docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
-Los datos que genera la app (CSV y PNG) se podrán copiar a la Raspberry Pi y analizar con Python y OpenCV. Esa integración **todavía no está hecha**.
+Los datos que genera la app (CSV y PNG) se copian a la Raspberry Pi y se analizan con Python y OpenCV: ver [RaspberryPi/](RaspberryPi/README.md).
 
 Toda la documentación de la app está en el [README de CosmoPix](CosmoPix/README.md) y en su [arquitectura](CosmoPix/docs/ARQUITECTURA.md).
 
@@ -74,10 +74,21 @@ PEP3-2026-ANDCORE/
 ├── ANDCORE/          Documento del proyecto, presentación y planificación (Gantt)
 ├── docs/             Configuración y evidencias de la Raspberry Pi
 ├── CosmoPix/         App iOS (Xcode) que usa la cámara del iPhone como sensor
+├── RaspberryPi/      Estación en Python: BME280, verificación OpenCV, estadística y dashboard
 └── README.md
 ```
 
-El código de la Raspberry Pi (Python) se agregará en su propia carpeta cuando esté listo.
+### Cómo funciona la estación completa
+
+```text
+iPhone 15 Pro Max · CosmoPix                 Raspberry Pi 4 · Python
+  cámara tapada, dark frames de 0.5 s          BME280: temperatura, presión, humedad
+  detector de eventos en vivo         ──►      importar sesiones → intervalos de conteo
+  frames.csv, events.csv, PNG                  verificación independiente con OpenCV
+                                               índice Kp (GFZ Potsdam + NOAA SWPC)
+                                               Poisson, IC 95 %, χ², regresión, 70/30
+                                               dashboard web (Streamlit)
+```
 
 ## Trabajo realizado en la Raspberry Pi
 
@@ -147,21 +158,23 @@ Estas imágenes corresponden al proceso realizado y sirven como respaldo del ava
 
 ## Estado del software
 
-En esta etapa todavía no contamos con una versión completa del observatorio lista para ejecutar. Primero se preparó el equipo y el entorno donde se continuará trabajando. Por eso, las funciones de captura, procesamiento, detección de eventos, análisis estadístico y dashboard siguen pendientes de desarrollo e integración.
+| Parte | Estado |
+|---|---|
+| CosmoPix: captura, detección y estadística en el iPhone | ✅ Verificada en el iPhone 15 Pro Max |
+| Python: importar sesiones reales de CosmoPix | ✅ Probado con una sesión real |
+| Python: verificación con OpenCV sobre los PNG reales | ✅ Probada (eventos inyectados: 6/6) |
+| Python: registro del BME280 y cruce por hora | 🟡 Código probado con lecturas simuladas; falta el sensor físico |
+| Python: índice Kp, estadística y dashboard | 🟡 Listos; falta la sesión larga de datos reales |
 
-Cuando estén implementadas, se agregarán aquí las instrucciones para instalar las dependencias, ejecutar el programa y revisar las pruebas realizadas.
+Instrucciones de instalación y uso en [RaspberryPi/README.md](RaspberryPi/README.md).
 
 ## Próximas tareas
 
-- Implementar en CosmoPix la detección de eventos candidatos y sus estadísticas.
-- Definir cómo pasar los datos de CosmoPix (CSV y PNG) a la Raspberry Pi.
-- Elegir y probar una cámara compatible con la Raspberry Pi 4.
-- Realizar las primeras pruebas de captura de imágenes.
-- Continuar desarrollando los módulos en Python.
-- Trabajar en el procesamiento de imágenes y la detección de posibles eventos.
-- Incorporar datos de fuentes abiertas, como NASA y NOAA.
-- Realizar el análisis estadístico y preparar el dashboard.
-- Registrar las pruebas y los resultados obtenidos.
+- Conectar el sensor BME280 y probarlo en la Raspberry Pi.
+- Sesión larga de captura (toda una noche) con el BME280 registrando al mismo tiempo.
+- Importar la sesión, verificarla con OpenCV y publicar los resultados en el dashboard.
+- Informe final y presentación.
+- Fase 2 (próximo año): NASA NeoWs, meteoros, red de estaciones.
 
 ## Fuentes que se tienen previstas
 
