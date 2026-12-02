@@ -55,7 +55,7 @@ Un píxel brillante no siempre es una partícula: también puede ser ruido térm
 | 1. App funcional (interfaz, navegación, permisos, datos del dispositivo) | ✅ Completa |
 | 2. Captura de dark frames y guardado de datos | ✅ Completa y verificada en el iPhone 15 Pro Max |
 | 3. Detección de eventos candidatos | ✅ Completa y verificada (eventos sintéticos + sesión real en el iPhone) |
-| 4. Estadísticas e historial | ⏳ En parte (historial listo) |
+| 4. Estadísticas e historial | ✅ Completa (Poisson, IC exacto, pruebas χ², verificadas contra SciPy) |
 | 5. Pruebas reales en el iPhone 15 Pro Max | ⏳ En curso (sesiones cortas listas; faltan sesiones largas) |
 
 ### Herramientas
