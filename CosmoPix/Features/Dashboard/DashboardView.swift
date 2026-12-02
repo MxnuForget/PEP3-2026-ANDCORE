@@ -47,8 +47,9 @@ struct DashboardView: View {
                                   color: capture.isRunning ? Theme.ok : .white)
                         MetricRow(label: "Sesiones registradas", value: "\(store.sessions.count)")
                         MetricRow(label: "Frames procesados", value: "\(store.totalFrames)")
-                        MetricRow(label: "Eventos candidatos", value: "—")
-                        Text("La detección de eventos candidatos llega en la Prioridad 3.")
+                        MetricRow(label: "Eventos candidatos", value: "\(store.totalCandidates)")
+                        MetricRow(label: "Candidatos con traza", value: "\(store.totalTracks)")
+                        Text("Candidatos = grupos de píxeles brillantes que no son píxeles calientes. No son detecciones confirmadas de partículas.")
                             .font(.footnote)
                             .foregroundStyle(Theme.secondaryText)
                     }

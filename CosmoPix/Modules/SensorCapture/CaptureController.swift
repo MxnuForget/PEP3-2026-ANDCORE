@@ -37,6 +37,9 @@ final class CaptureController {
     private(set) var lastExposure: Double?
     private(set) var lastISO: Double?
     private(set) var now = Date()
+    /// Eventos candidatos encontrados en vivo (antes de reclasificar píxeles calientes al final).
+    private(set) var candidates = 0
+    private(set) var analyzed = 0
 
     var isRunning: Bool { phase == .running }
     var isBusy: Bool { phase == .starting || phase == .stopping }
@@ -58,14 +61,15 @@ final class CaptureController {
     private var maxDuration: TimeInterval = 0
     private var observers: [any NSObjectProtocol] = []
 
-    func start(config: CaptureConfiguration, thermalState: String, store: SessionStore) async {
+    func start(config: CaptureConfiguration, detection: DetectionParameters = DetectionParameters(),
+               thermalState: String, store: SessionStore) async {
         switch phase {
         case .idle, .failed: break
         default: return
         }
         phase = .starting
         self.store = store
-        frames = 0; dropped = 0; saved = 0
+        frames = 0; dropped = 0; saved = 0; candidates = 0; analyzed = 0
         lastMean = 0; lastMax = 0; lastExposure = nil; lastISO = nil
 
         let startDate = Date()
@@ -73,7 +77,9 @@ final class CaptureController {
         let directory = SessionStore.rootURL.appending(path: directoryName, directoryHint: .isDirectory)
 
         do {
-            let recorder = try SessionRecorder(directory: directory, saveEvery: config.saveEveryNthFrame)
+            let target = min(config.exposureSeconds, CaptureEngine.maxStableExposureSeconds)
+            let recorder = try SessionRecorder(directory: directory, saveEvery: config.saveEveryNthFrame,
+                                               targetExposure: target, detection: detection)
             self.recorder = recorder
 
             // El controlador vive toda la app; engine.stop() suelta estos closures.
@@ -135,6 +141,7 @@ final class CaptureController {
         session.droppedFrameCount = dropped
         session.meanLuminance = summary.meanLuminance
         session.maxLuminance = summary.maxLuminance
+        session.detection = summary.detection
         try? SessionStore.write(session)
 
         current = session
@@ -153,6 +160,11 @@ final class CaptureController {
         lastExposure = stats.exposureSeconds
         lastISO = stats.iso
         if stats.saved { saved += 1 }
+        if stats.analyzed { analyzed += 1 }
+        candidates += stats.newCandidates
+        if stats.newCandidates > 0 {
+            print("[CosmoPix] frame \(stats.index): \(stats.newCandidates) candidato(s), max=\(stats.max)")
+        }
         if stats.index < 10 || stats.index % 30 == 0 {
             print("[CosmoPix] frame \(stats.index): exp=\(stats.exposureSeconds ?? -1) s ISO=\(stats.iso ?? -1) media=\(stats.mean) max=\(stats.max)")
         }

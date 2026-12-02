@@ -22,6 +22,8 @@ final class SessionStore {
     init() { reload() }
 
     var totalFrames: Int { sessions.reduce(0) { $0 + $1.frameCount } }
+    var totalCandidates: Int { sessions.reduce(0) { $0 + ($1.detection?.candidateCount ?? 0) } }
+    var totalTracks: Int { sessions.reduce(0) { $0 + ($1.detection?.trackCount ?? 0) } }
 
     func reload() {
         let fm = FileManager.default

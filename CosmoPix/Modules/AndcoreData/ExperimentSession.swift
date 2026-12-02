@@ -47,6 +47,9 @@ nonisolated struct ExperimentSession: Codable, Hashable, Identifiable, Sendable 
     /// Luminancia máxima observada en toda la sesión (0–255).
     var maxLuminance: Double = 0
 
+    /// Resultado del detector (nil en sesiones grabadas antes de la Prioridad 3).
+    var detection: DetectionSummary?
+
     let thermalStateStart: String
     var thermalStateEnd: String?
 

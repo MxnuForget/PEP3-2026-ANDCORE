@@ -3,12 +3,13 @@
 //  CosmoPix — Módulo 4: ANDCORE Data
 //
 //  Recibe cada frame de la cámara (en la cola de frames) y:
-//  1. Calcula la luminancia media y máxima del plano Y con Accelerate (vDSP).
-//  2. Lee de los metadatos EXIF del frame la exposición e ISO REALES aplicados
-//     (para verificar que la cámara respetó la configuración manual).
-//  3. Escribe una fila en frames.csv.
-//  4. Guarda 1 de cada N frames como PNG de 8 bits sin pérdida (en otra cola,
-//     para no retrasar la captura).
+//  1. Calcula media, desviación estándar y máximo por fila del plano Y con Accelerate (vDSP).
+//  2. Lee del EXIF del frame la exposición e ISO REALES aplicados.
+//  3. Si el frame es válido (exposición manual ya aplicada, sin entrada de luz), lo pasa
+//     al detector de partículas (Módulo 2).
+//  4. Escribe una fila en frames.csv.
+//  5. Guarda como PNG de 8 bits sin pérdida: 1 de cada N frames, todos los frames con
+//     candidatos y un recorte de 48×48 de cada evento (en otra cola, para no frenar la captura).
 //
 
 import Accelerate
@@ -25,6 +26,8 @@ nonisolated struct FrameStats: Sendable {
     let exposureSeconds: Double?
     let iso: Double?
     let saved: Bool
+    let analyzed: Bool
+    let newCandidates: Int
 }
 
 nonisolated struct RecorderSummary: Sendable {
@@ -32,32 +35,46 @@ nonisolated struct RecorderSummary: Sendable {
     let savedCount: Int
     let meanLuminance: Double
     let maxLuminance: Double
+    let detection: DetectionSummary?
 }
 
 nonisolated final class SessionRecorder: @unchecked Sendable {
-    static let csvHeader = "frame_index,t_seconds,exposure_s,iso,mean_luma,max_luma,saved_file\n"
+    static let csvHeader = "frame_index,t_seconds,exposure_s,iso,mean_luma,sigma_luma,max_luma,analyzed,candidates,saved_file\n"
+    static let cropSize = 48
 
     let directory: URL
     private let framesDirectory: URL
+    private let eventsDirectory: URL
     private let csv: FileHandle
     private let saveEvery: Int
+    private let targetExposure: Double
+    private let detectionParameters: DetectionParameters
     private let writeQueue = DispatchQueue(label: "cosmopix.recorder.write", qos: .utility)
 
     // Estado mutable: solo se toca desde la cola de frames.
     private var rowBuffer: [Float] = []
+    private var rowMax: [Float] = []
+    private var detector: ParticleDetector?
+    private var hotMap: HotPixelMap?
     private var firstTimestamp: Double?
     private var frameCount = 0
     private var savedCount = 0
     private var meanSum = 0.0
     private var maxLuma: Float = 0
 
-    init(directory: URL, saveEvery: Int) throws {
+    /// - Parameter targetExposure: exposición manual esperada (s). Los frames cuyo EXIF difiere
+    ///   más de un 5 % (los primeros, con autoexposición) no se analizan.
+    init(directory: URL, saveEvery: Int, targetExposure: Double, detection: DetectionParameters) throws {
         self.directory = directory
         self.framesDirectory = directory.appending(path: "frames", directoryHint: .isDirectory)
+        self.eventsDirectory = directory.appending(path: "events", directoryHint: .isDirectory)
         self.saveEvery = max(1, saveEvery)
+        self.targetExposure = targetExposure
+        self.detectionParameters = detection
 
         let fm = FileManager.default
         try fm.createDirectory(at: framesDirectory, withIntermediateDirectories: true)
+        try fm.createDirectory(at: eventsDirectory, withIntermediateDirectories: true)
         let csvURL = directory.appending(path: "frames.csv")
         fm.createFile(atPath: csvURL.path(), contents: Data(Self.csvHeader.utf8))
         csv = try FileHandle(forWritingTo: csvURL)
@@ -83,26 +100,35 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
 
         // Estadísticas fila por fila (las filas pueden tener relleno: bytesPerRow ≥ width).
         if rowBuffer.count != width { rowBuffer = [Float](repeating: 0, count: width) }
+        if rowMax.count != height { rowMax = [Float](repeating: 0, count: height) }
         var sum = 0.0
+        var sumSquares = 0.0
         var frameMax: Float = 0
         let n = vDSP_Length(width)
         for y in 0..<height {
             let row = base + y * bytesPerRow
             var rowSum: Float = 0
-            var rowMax: Float = 0
+            var rowSq: Float = 0
+            var rowPeak: Float = 0
             rowBuffer.withUnsafeMutableBufferPointer { buf in
                 vDSP_vfltu8(row, 1, buf.baseAddress!, 1, n)
                 vDSP_sve(buf.baseAddress!, 1, &rowSum, n)
-                vDSP_maxv(buf.baseAddress!, 1, &rowMax, n)
+                vDSP_svesq(buf.baseAddress!, 1, &rowSq, n)
+                vDSP_maxv(buf.baseAddress!, 1, &rowPeak, n)
             }
             sum += Double(rowSum)
-            frameMax = max(frameMax, rowMax)
+            sumSquares += Double(rowSq)
+            rowMax[y] = rowPeak
+            frameMax = max(frameMax, rowPeak)
         }
-        let mean = Float(sum / Double(width * height))
+        let count = Double(width * height)
+        let meanD = sum / count
+        let sigma = max(sumSquares / count - meanD * meanD, 0).squareRoot()
+        let mean = Float(meanD)
 
         let index = frameCount
         frameCount += 1
-        meanSum += Double(mean)
+        meanSum += meanD
         maxLuma = max(maxLuma, frameMax)
 
         // Exposición e ISO reales reportados por la cámara para este frame.
@@ -113,14 +139,45 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
             iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
         }
 
+        // Detección (Módulo 2).
+        if detector == nil {
+            let map = HotPixelMap.load(width: width, height: height)
+            hotMap = map
+            detector = ParticleDetector(parameters: detectionParameters, width: width, height: height, knownHot: map.pixels)
+        }
+        let exposureOK = exposure.map { abs($0 - targetExposure) / targetExposure <= 0.05 } ?? false
+        let dark = meanD <= detectionParameters.lightLeakMean
+        var newEvents: [CandidateEvent] = []
+        var analyzed = false
+        if let detector {
+            if exposureOK && dark {
+                let result = detector.analyze(base: base, bytesPerRow: bytesPerRow, rowMax: rowMax,
+                                              mean: meanD, sigma: sigma, frameIndex: index, t: t)
+                analyzed = !result.skipped
+                newEvents = result.newEvents
+            } else {
+                detector.skipFrame()
+            }
+        }
+
+        // Guardado de imágenes.
         var savedName = ""
-        if index % saveEvery == 0 {
+        let saveFull = index % saveEvery == 0 || (!newEvents.isEmpty && detectionParameters.saveCandidateFrames)
+        if saveFull {
             savedName = String(format: "frame_%06d.png", index)
             let data = Data(bytes: base, count: bytesPerRow * height)
             let url = framesDirectory.appending(path: savedName)
             savedCount += 1
             writeQueue.async {
                 Self.writeGrayPNG(data: data, width: width, height: height, bytesPerRow: bytesPerRow, to: url)
+            }
+        }
+        for event in newEvents {
+            let crop = Self.crop(base: base, width: width, height: height, bytesPerRow: bytesPerRow,
+                                 centerX: Int(event.x.rounded()), centerY: Int(event.y.rounded()), size: Self.cropSize)
+            let url = directory.appending(path: event.cropFile)
+            writeQueue.async {
+                Self.writeGrayPNG(data: crop.data, width: crop.width, height: crop.height, bytesPerRow: crop.width, to: url)
             }
         }
 
@@ -130,28 +187,64 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
             exposure.map { String(format: "%.6f", $0) } ?? "",
             iso.map { String(format: "%.0f", $0) } ?? "",
             String(format: "%.3f", mean),
+            String(format: "%.3f", sigma),
             String(format: "%.0f", frameMax),
+            analyzed ? "1" : "0",
+            String(newEvents.count),
             savedName,
         ].joined(separator: ",") + "\n"
         try? csv.write(contentsOf: Data(line.utf8))
 
         return FrameStats(index: index, mean: mean, max: frameMax,
-                          exposureSeconds: exposure, iso: iso, saved: !savedName.isEmpty)
+                          exposureSeconds: exposure, iso: iso, saved: !savedName.isEmpty,
+                          analyzed: analyzed, newCandidates: newEvents.count)
     }
 
-    /// Llamar después de detener la cámara: espera las escrituras pendientes y cierra el CSV.
+    /// Llamar después de detener la cámara: cierra la detección, escribe events.csv,
+    /// actualiza el mapa de píxeles calientes y espera las escrituras pendientes.
     func finish() async -> RecorderSummary {
-        await withCheckedContinuation { continuation in
-            writeQueue.async {
-                try? self.csv.close()
-                continuation.resume(returning: RecorderSummary(
-                    frameCount: self.frameCount,
-                    savedCount: self.savedCount,
-                    meanLuminance: self.frameCount > 0 ? self.meanSum / Double(self.frameCount) : 0,
-                    maxLuminance: Double(self.maxLuma)
-                ))
+        var detection: DetectionSummary?
+        if let detector {
+            let (summary, sessionHot) = detector.finish(exposureSeconds: targetExposure)
+            detection = summary
+            try? EventStore.write(detector.events, to: directory)
+            if var map = hotMap {
+                map.pixels.formUnion(sessionHot)
+                map.sessions += 1
+                map.updated = Date()
+                map.save()
             }
         }
+        let result = RecorderSummary(
+            frameCount: frameCount,
+            savedCount: savedCount,
+            meanLuminance: frameCount > 0 ? meanSum / Double(frameCount) : 0,
+            maxLuminance: Double(maxLuma),
+            detection: detection
+        )
+        return await withCheckedContinuation { continuation in
+            writeQueue.async {
+                try? self.csv.close()
+                continuation.resume(returning: result)
+            }
+        }
+    }
+
+    // MARK: - Imágenes
+
+    private static func crop(base: UnsafePointer<UInt8>, width: Int, height: Int, bytesPerRow: Int,
+                             centerX: Int, centerY: Int, size: Int) -> (data: Data, width: Int, height: Int) {
+        let x0 = min(max(centerX - size / 2, 0), max(width - size, 0))
+        let y0 = min(max(centerY - size / 2, 0), max(height - size, 0))
+        let w = min(size, width), h = min(size, height)
+        var data = Data(count: w * h)
+        data.withUnsafeMutableBytes { out in
+            for row in 0..<h {
+                let src = base + (y0 + row) * bytesPerRow + x0
+                out.baseAddress!.advanced(by: row * w).copyMemory(from: src, byteCount: w)
+            }
+        }
+        return (data, w, h)
     }
 
     /// PNG en escala de grises de 8 bits: compresión sin pérdida, cada valor de píxel se conserva.
