@@ -1,0 +1,158 @@
+# CosmoPix 📱🌌
+### Detección experimental de partículas cósmicas con el sensor CMOS del iPhone
+
+Componente móvil del proyecto **ANDCORE** — Grupo **ORION X** · Unifranz · Cochabamba · 2026
+**Autor y responsable:** Emanuel Flores Torrico (Hardware y captura)
+
+---
+
+## 💡 La idea
+
+ANDCORE necesita una cámara para empezar a capturar datos, y todavía no se consiguió una compatible
+con la Raspberry Pi 4. Mientras tanto contamos con un sensor de imagen de buena calidad que ya
+tenemos en la mano: **la cámara del iPhone 15 Pro Max**.
+
+**CosmoPix** es una aplicación iOS propia, programada en **Xcode con Swift y SwiftUI**, que reemplaza a
+la cámara de la Raspberry Pi por la del iPhone. Su objetivo no es tomar fotos: usa el **sensor CMOS**
+para registrar posibles impactos de **partículas cargadas** (por ejemplo, muones de rayos cósmicos).
+
+## 🔬 La propuesta
+
+Cuando una partícula cargada atraviesa el sensor CMOS, deposita energía en uno o varios píxeles.
+Si la cámara está completamente **tapada**, el sensor no recibe luz y cualquier píxel que se encienda
+se debe a otra causa. Es el mismo principio que usa el proyecto científico
+**CREDO** (Cosmic-Ray Extremely Distributed Observatory) con teléfonos móviles.
+
+Procedimiento experimental:
+
+1. Tapar la cámara y bloquear toda entrada de luz.
+2. Capturar **dark frames** (imágenes oscuras) de forma continua, con exposición e ISO fijos.
+3. Analizar los píxeles de cada frame.
+4. Encontrar agrupaciones de píxeles brillantes.
+5. Medir forma, intensidad y distribución de cada agrupación.
+6. Clasificarlas como **eventos candidatos** y separarlas del ruido.
+
+> ⚠️ **Honestidad científica:** un píxel brillante **no** es automáticamente un muón. También puede
+> ser ruido térmico, un píxel defectuoso, un artefacto del procesador de imagen o una fuga de luz.
+> CosmoPix registra **eventos candidatos**, no detecciones confirmadas. Validarlos es parte del proyecto.
+
+## 🛠️ Herramientas
+
+| Herramienta | Uso |
+|---|---|
+| iPhone 15 Pro Max | Dispositivo de experimentación (cámara principal de 48 MP, sensor CMOS) |
+| MacBook Pro 2019 (Intel i9, 32 GB) | Equipo de desarrollo |
+| Xcode 26.6 | Entorno de desarrollo y compilación |
+| Swift + SwiftUI | Lenguaje e interfaz |
+| AVFoundation | Acceso a la cámara, control manual de exposición e ISO |
+| Accelerate (vDSP) | Procesamiento numérico rápido de los píxeles |
+| Core Image | Procesamiento de imágenes (detección, próximas etapas) |
+| Git + GitHub | Control de versiones |
+| Claude Code y ChatGPT | Asistentes de programación, arquitectura e investigación |
+
+Sin dependencias externas: todo se hace con frameworks de Apple.
+
+## 📊 Avance (2 de diciembre de 2026)
+
+| Etapa | Estado | Detalle |
+|---|---|---|
+| **1. Aplicación funcional** | ✅ Completa | Navegación con 5 pestañas y Ajustes, Dashboard con datos reales del dispositivo (estado térmico, batería, almacenamiento), permiso de cámara, inventario de los parámetros reales de cada cámara (ISO, exposición, resoluciones). |
+| **2. Captura experimental** | ✅ Implementada · ⏳ falta probar en el iPhone | Sesiones de dark frames con exposición e ISO manuales; foco y balance de blancos bloqueados; estabilización y HDR desactivados; estadísticas por frame; guardado en CSV y PNG sin pérdida; historial de sesiones. |
+| 3. Detección de eventos | ⏳ Pendiente | Umbral estadístico (media + k·σ), agrupación de píxeles vecinos, mapa de píxeles calientes. |
+| 4. Estadísticas | ⏳ Pendiente | Conteo de eventos, tasas por sesión, gráficos. |
+| 5. Pruebas reales | ⏳ Pendiente | Pruebas en el iPhone 15 Pro Max y documentación de resultados. |
+
+### Lo que ya se verificó
+- La app compila sin errores ni warnings, tanto para el simulador como para el iPhone.
+- Interfaz, permiso de cámara y navegación probados en el simulador (iPhone 17 Pro Max, iOS 26.5).
+- El grabador de frames se probó con frames sintéticos: media, máximo, CSV y PNG coinciden
+  **píxel por píxel** con los valores esperados.
+- **Aún no se probó la captura con la cámara real.** El simulador no tiene cámaras.
+
+## 📱 Pantallas
+
+| Pantalla | Función |
+|---|---|
+| **Dashboard** | Estado del dispositivo y del sensor, resumen de sesiones |
+| **Captura** | Configuración experimental, iniciar o detener sesión, telemetría en vivo, parámetros aplicados |
+| **Detección** | Eventos candidatos (Etapa 3) |
+| **Análisis** | Estadísticas (Etapa 4) |
+| **Historial** | Sesiones guardadas, detalle y exportación del CSV |
+| **Ajustes** | Umbral de detección y limitaciones del método |
+
+## 🗂️ Estructura del código
+
+```text
+CosmoPix/
+├── CosmoPix.xcodeproj         Proyecto de Xcode
+├── CosmoPix-Info.plist        Habilita el acceso a los datos desde la app Archivos
+├── CosmoPix/
+│   ├── CosmoPixApp.swift      Punto de entrada
+│   ├── ContentView.swift      Navegación principal
+│   ├── Core/                  Tema visual y configuración
+│   ├── Modules/
+│   │   ├── SensorCapture/     Módulo 1: cámara, permisos, motor de captura
+│   │   └── AndcoreData/       Módulo 4: sesiones, grabador de frames, almacenamiento
+│   └── Features/              Pantallas (Dashboard, Captura, Historial, Ajustes…)
+└── docs/
+    ├── ARQUITECTURA.md        Decisiones técnicas y limitaciones en detalle
+    └── anexos/                Material para los anexos del informe
+```
+
+Los módulos 2 (Particle Detection) y 3 (Event Analysis) se agregarán en las próximas etapas.
+
+## 💾 Datos que genera (formato para ANDCORE)
+
+Cada sesión se guarda en el iPhone, en **Archivos → En mi iPhone → CosmoPix → Sessions**:
+
+```text
+Sessions/2026-12-02_14-03-27/
+├── session.json   Metadatos: dispositivo, parámetros aplicados, conteos, estado térmico
+├── frames.csv     frame_index, t_seconds, exposure_s, iso, mean_luma, max_luma, saved_file
+└── frames/        frame_000000.png …  (PNG de 8 bits sin pérdida)
+```
+
+Estos archivos se pueden copiar a la Raspberry Pi y analizar con **Python, OpenCV, pandas y NumPy**:
+
+```python
+import cv2, pandas as pd
+frames = pd.read_csv("frames.csv")
+img = cv2.imread("frames/frame_000000.png", cv2.IMREAD_UNCHANGED)  # valores 0–255 originales
+```
+
+## ▶️ Cómo ejecutarlo
+
+1. Abrir `CosmoPix/CosmoPix.xcodeproj` en Xcode 26 o posterior.
+2. En **Signing & Capabilities**, elegir el equipo (Apple ID) propio.
+3. Conectar el iPhone (iOS 26.5 o posterior, con el Modo desarrollador activado) y presionar ▶︎.
+4. En la app: **Captura → tapar la cámara → Iniciar sesión de dark frames**.
+
+## ⚠️ Limitaciones conocidas
+
+- **No es acceso RAW al sensor.** En modo video, iOS entrega frames procesados por el ISP (reducción
+  de ruido, etc.). Eso puede atenuar señales débiles. Se estudiará la captura RAW (DNG) como modo
+  comparativo.
+- **La exposición máxima está limitada** por el formato de la cámara. La app muestra el valor real.
+- **El ruido térmico aumenta con la temperatura.** Por eso cada sesión registra el estado térmico.
+- **iOS detiene la cámara si la app pasa a segundo plano.** La sesión se cierra y queda registrado
+  el motivo.
+- El aviso de "posible entrada de luz" usa un umbral heurístico (25/255) que hay que calibrar.
+
+Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+## 🔭 Relación con ANDCORE
+
+| ANDCORE (Raspberry Pi) | CosmoPix (iPhone) |
+|---|---|
+| Observatorio principal | Componente experimental móvil |
+| Python + OpenCV | Swift + SwiftUI + AVFoundation |
+| Observación y estadística astronómica | Captura con el CMOS y registro de eventos candidatos |
+
+Los dos desarrollos son **independientes**. El intercambio de datos (CSV y PNG hacia la Raspberry
+Pi) es el siguiente paso de integración y **todavía no está implementado**.
+
+---
+
+> *"No buscamos aparentar que funciona. Buscamos construir algo que podamos demostrar que funciona."*
+
+**Emanuel Flores Torrico · Grupo ORION X · Unifranz · 2026**

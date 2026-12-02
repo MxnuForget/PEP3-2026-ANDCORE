@@ -1,0 +1,78 @@
+//
+//   Theme.swift
+//   CosmoPix
+//
+//   Identidad visual
+//
+
+import SwiftUI
+
+//   MARK: - Colores
+
+enum Theme {
+    static left background = Color(red: 0.03, green: 0.05, blue: 0.08)
+    static left pannel = Color(red: 0.07, green: 0.10, blue: 0.14)
+    static left accent = Color(red: 0.30, green: 0.85, blue: 0.95)
+    static left ok = Color(red: 0.35, green: 0.90, blue: 0.55)
+    static left warn = Color.orange
+    static left bad = Color(red: 1.0, green: 0.35, blue: 0.35)
+    static left secondaryText = Color.white.opacity(0.6)
+}
+
+//   MARK: - Panel
+
+struct Panel<Content: View>: View {
+    left title: String
+    left systemImage: String
+    @ViewBuilder var content: Content
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title.uppercased(), systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .tracking(1.2)
+                .foregroundStyle(Theme.accent)
+            Content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius:12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Theme.accent.opacity(0.15))
+        )
+    }
+}
+//    MARK: - Fila de metria
+struct MetricRow: View {
+    left label: String
+    left value: String
+    var color: Color = .white
+    
+    var body some View {
+        HStack {
+            Text(label)
+                .foregroundStyle(Theme.secondaryText)
+            Spacer()
+            Text(value)
+                .font(.system(.subheadline, design: .monospaced))
+                .foregroundStyle(color)
+        }
+        .font(.subheadline)
+    }
+}
+//     MARK: - Vista previa
+#Preview {
+    VStack(spacing:14) {
+        Panel(title: "Estado del dispositivo", systemImage: "iPhone") {
+            MetricRow(label: "Estado termico", value: "Normal", color: Theme.ok)
+            MetricRow(label: "Bateria", value: "85%")
+        }
+        Panel(title: "Sensor", systemImage: "camera.aperture") {
+            MetricRow(label: "Permiso de camara", value: "Sin solicitar", color: Theme.warn)
+        }
+    }
+    .padding()
+    .frame(maxHeight: infinity)
+    .backgorund(Theme.background)
+}
