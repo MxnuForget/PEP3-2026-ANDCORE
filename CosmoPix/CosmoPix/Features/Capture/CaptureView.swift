@@ -117,7 +117,7 @@ struct CaptureView: View {
                 .tint(Theme.bad)
             } else {
                 Button {
-                    Task { await capture.start(config: currentConfig, thermalState: device.thermalLabel, store: store) }
+                    Task { await capture.start(config: currentConfig, detection: AppSettings.detectionParameters(), thermalState: device.thermalLabel, store: store) }
                 } label: {
                     Label(capture.isBusy ? "Preparando…" : "Iniciar sesión de dark frames",
                           systemImage: "record.circle").frame(maxWidth: .infinity)
@@ -154,6 +154,11 @@ struct CaptureView: View {
             MetricRow(label: "Frames descartados", value: "\(capture.dropped)",
                       color: capture.dropped > 0 ? Theme.warn : .white)
             MetricRow(label: "Frames guardados (PNG)", value: "\(capture.saved)")
+            MetricRow(label: "Frames analizados", value: "\(capture.analyzed)")
+            MetricRow(label: "Eventos candidatos", value: capture.isRunning
+                      ? "\(capture.candidates)"
+                      : "\(capture.current?.detection?.candidateCount ?? capture.candidates)",
+                      color: capture.candidates > 0 ? Theme.accent : .white)
             MetricRow(label: "Exposición real (EXIF)", value: capture.lastExposure?.exposureLabel ?? "—")
             MetricRow(label: "ISO real (EXIF)", value: capture.lastISO.map { String(format: "%.0f", $0) } ?? "—")
             MetricRow(label: "Luminancia media", value: String(format: "%.2f / 255", capture.lastMean),

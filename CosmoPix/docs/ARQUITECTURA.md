@@ -20,7 +20,10 @@ CosmoPix/
 │   │   ├── DeviceMonitor.swift         Estado térmico, batería y almacenamiento
 │   │   ├── CaptureEngine.swift         Sesión AVFoundation: formato, exposición/ISO manual, bloqueos
 │   │   └── CaptureController.swift     Ciclo de vida de una sesión experimental y telemetría en vivo
-│   ├── ParticleDetection/     Módulo 2 — pendiente (Prioridad 3)
+│   ├── ParticleDetection/     Módulo 2
+│   │   ├── DetectionModels.swift       Parámetros, eventos candidatos, resumen, mapa de píxeles calientes
+│   │   ├── ParticleDetector.swift      Umbral, agrupación de píxeles vecinos, alargamiento, píxeles calientes
+│   │   └── EventStore.swift            Lectura/escritura de events.csv
 │   ├── EventAnalysis/         Módulo 3 — pendiente (Prioridad 4)
 │   └── AndcoreData/           Módulo 4
 │       ├── ExperimentSession.swift     Modelo de sesión (session.json)
@@ -29,8 +32,9 @@ CosmoPix/
 └── Features/                  Pantallas
     ├── Dashboard/             1. Resumen y estado del dispositivo
     ├── Capture/               2. Cámara y configuración experimental
+    ├── Detection/             3. Eventos candidatos por sesión, con recortes de imagen
     ├── History/               5. Historial y detalle de sesiones, exportar CSV
-    ├── PendingScreens.swift   3–4. Detección y Análisis (por implementar)
+    ├── PendingScreens.swift   4. Análisis (por implementar)
     └── Settings/              6. Parámetros de detección y limitaciones
 ```
 
@@ -71,8 +75,12 @@ entra al target sin editar el `.xcodeproj`.
 ```
 Documents/Sessions/2026-12-02_14-03-27/
 ├── session.json    metadatos: dispositivo, parámetros aplicados, conteos, estado térmico
-├── frames.csv      frame_index,t_seconds,exposure_s,iso,mean_luma,max_luma,saved_file
-└── frames/frame_000000.png …
+├── frames.csv      frame_index,t_seconds,exposure_s,iso,mean_luma,sigma_luma,max_luma,analyzed,candidates,saved_file
+├── events.csv      un evento candidato por fila (ver Prioridad 3)
+├── frames/frame_000000.png …   1 de cada N + todos los frames con candidatos
+└── events/event_0001.png …     recorte de 48×48 alrededor de cada evento
+
+Documents/Calibration/hotpixels.json   mapa de píxeles calientes acumulado entre sesiones
 ```
 
 Se accede desde **Archivos → En mi iPhone → CosmoPix** o desde Finder con el iPhone conectado.
@@ -122,6 +130,52 @@ con 2–3 capas de cinta aislante negra, boca abajo dentro de un cajón.
 - Tamaño de la sesión: 137 MB (61 PNG de 12 MP). El detector deberá guardar solo los frames con
   candidatos para reducir el espacio.
 
+## Detección de eventos candidatos (Prioridad 3)
+
+### Calibración con datos reales
+Se analizaron 60 frames de la sesión de 5 minutos (0.5 s, ISO 12 500, cámara tapada):
+
+- Fondo: media **0.24**, σ **0.52**, pero con colas largas (≈ 4 800 píxeles ≥ 5 por frame).
+  Por eso un umbral solo de media + k·σ (≈ 3) daría miles de falsos positivos.
+- **278 píxeles calientes**: superan 10 en muchos frames, siempre en el mismo lugar; a menudo en
+  grupos de 5 por la interpolación de color (demosaico) del ISP.
+- Grupos de ruido que no son píxeles calientes, según el umbral del píxel más brillante:
+  15 → 42/min, 20 → 4/min, **≥ 25 → 0**.
+- Tasa esperada de muones para un sensor de ≈ 0.7 cm² a ~2 550 m: del orden de 1–3 por minuto
+  (estimación; el área efectiva y la eficiencia del sensor no se conocen con precisión).
+
+### Algoritmo (`ParticleDetector`)
+1. Solo se analizan frames con la exposición manual ya aplicada (EXIF a ±5 % de la pedida) y
+   sin entrada de luz (media ≤ 25).
+2. Umbral de semilla **T = máx(30, media + 5σ)** (ajustable en Ajustes).
+3. Para ir rápido, solo se recorren las filas cuyo máximo (calculado con vDSP) es ≥ 10.
+4. Cada píxel ≥ T es semilla; el grupo crece con vecinos (8-conexión) ≥ máx(10, 0.4·T),
+   dentro de una ventana de 64×64.
+5. Se miden centroide ponderado, número de píxeles, ancho y alto, pico, integral
+   (suma de valor − media) y **alargamiento** √(λ₁/λ₂) de los momentos de segundo orden.
+6. Clasificación descriptiva: **traza** si alargamiento ≥ 2.5 y ≥ 5 píxeles; si no, **puntual**.
+7. **Píxeles calientes:** un píxel que supera 10 en ≥ 3 frames de la sesión, o que ya estaba en el
+   mapa persistente (`Calibration/hotpixels.json`), descarta el grupo cuyo pico cae sobre él. Al final
+   de la sesión se reclasifican todos los eventos con el mapa completo y el mapa se actualiza.
+8. Un frame con más de 200 semillas se considera ruidoso y no se analiza.
+
+La tasa se calcula sobre la **exposición efectiva** = frames analizados × exposición.
+
+### Verificación
+- **Prueba sintética con frames reales** (macOS, mismo código): a 60 frames reales del iPhone se
+  les inyectaron 30 eventos artificiales (15 puntuales de 3×3 con pico 140 y 15 trazas diagonales
+  de 25 px con pico 90). Resultado: **30/30 encontrados, 30/30 bien clasificados, 0 candidatos
+  falsos**; los 278 píxeles calientes se reconocieron y descartaron; `events.csv` se relee completo.
+- **Sesión real en el iPhone con el detector activo** (3 min, 0.5 s, ISO 12 500, cámara tapada):
+  362 frames, 354 analizados (8 descartados por autoexposición), 177 s de exposición efectiva.
+  Se detectaron 183 brillos, **todos sobre píxeles calientes** (el mapa quedó con 477 píxeles);
+  el máximo de los frames analizados fue 42/255. **Resultado: 0 eventos candidatos.**
+- Interpretación: en la sesión de 5 min del mismo día aparecieron 2 frames muy brillantes
+  (170 y 241), es decir ≈ 0.4 por minuto. Con esa tasa, ver 0 en 3 minutos es esperable
+  (Poisson con λ ≈ 1.2 → P(0) ≈ 30 %). Hace falta registrar sesiones largas (≥ 1 h) para medir
+  la tasa con un error razonable (Prioridades 4 y 5). Que la tasa observada sea menor que la
+  estimación de 1–3/min puede deberse a la reducción de ruido del ISP y a la eficiencia del sensor.
+
 ## Limitaciones técnicas
 
 1. **El video no es el sensor sin procesar.** `AVCaptureVideoDataOutput` entrega frames ya
@@ -147,6 +201,6 @@ con 2–3 capas de cinta aislante negra, boca abajo dentro de un cajón.
 
 1. ✅ Estructura, navegación, dashboard, permisos e inventario real de cámaras.
 2. ✅ Captura: sesión AVFoundation con ISO y exposición bloqueados, dark frames, guardado y metadatos. **Verificada en el iPhone 15 Pro Max** (5 min estables).
-3. ⏳ Detección: umbral k·σ, agrupación de píxeles vecinos, mapa de píxeles calientes.
+3. ✅ Detección: umbral absoluto + k·σ, agrupación de píxeles vecinos, alargamiento, mapa de píxeles calientes. Verificada con eventos sintéticos sobre frames reales y en una sesión real de 3 min.
 4. ⏳ Estadísticas e historial de sesiones.
 5. ⏳ Pruebas en el iPhone 15 Pro Max y documentación de resultados.

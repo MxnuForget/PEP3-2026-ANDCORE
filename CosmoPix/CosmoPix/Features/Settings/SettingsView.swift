@@ -11,6 +11,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.Key.sigmaThreshold) private var sigma = AppSettings.Default.sigmaThreshold
+    @AppStorage(AppSettings.Key.absoluteThreshold) private var absolute = AppSettings.Default.absoluteThreshold
     @AppStorage(AppSettings.Key.minClusterPixels) private var minCluster = AppSettings.Default.minClusterPixels
     @AppStorage(AppSettings.Key.saveCandidateFrames) private var saveFrames = AppSettings.Default.saveCandidateFrames
 
@@ -18,6 +19,9 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Stepper(value: $absolute, in: 15...120, step: 5) {
+                        MetricRow(label: "Umbral absoluto", value: String(format: "%.0f / 255", absolute))
+                    }
                     Stepper(value: $sigma, in: 3...10, step: 0.5) {
                         MetricRow(label: "Umbral (k·σ)", value: String(format: "%.1f σ", sigma))
                     }
@@ -27,7 +31,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Detección")
                 } footer: {
-                    Text("Un píxel cuenta como brillante si supera la media del fondo más k desviaciones estándar. Un umbral más alto da menos falsos positivos y también menos eventos.")
+                    Text("Un píxel es semilla de un candidato si supera el umbral absoluto y también la media del frame más k·σ. Calibrado con datos reales (0.5 s, ISO máx.): con umbral 30 y el mapa de píxeles calientes, el ruido casi no produce candidatos. Un umbral más alto da menos falsos positivos y también menos eventos.")
                 }
 
                 Section("Datos") {

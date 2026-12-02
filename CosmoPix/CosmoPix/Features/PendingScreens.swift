@@ -2,26 +2,11 @@
 //  PendingScreens.swift
 //  CosmoPix
 //
-//  Pantallas 3 y 4. Se reemplazan por su implementación real
-//  en las prioridades 3 y 4; hasta entonces dicen honestamente qué falta.
+//  Pantalla 4. Se reemplaza por su implementación real
+//  en la prioridad 4; hasta entonces dicen honestamente qué falta.
 //
 
 import SwiftUI
-
-struct DetectionView: View {
-    var body: some View {
-        NavigationStack {
-            PendingModuleView(
-                title: "Sin eventos candidatos",
-                systemImage: "sparkles",
-                priority: "Prioridad 3",
-                detail: "Aquí se verán las agrupaciones de píxeles brillantes detectadas en los dark frames."
-            )
-            .instrumentScreen()
-            .navigationTitle("Detección")
-        }
-    }
-}
 
 struct AnalysisView: View {
     var body: some View {

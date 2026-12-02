@@ -45,13 +45,13 @@ enum AutoTest {
             return
         }
         print("[CosmoPix] AUTOTEST inicio: exp=\(config.exposureSeconds) iso=\(config.isoMode.rawValue) maxpx=\(config.maxFormatPixels) reapply=\(config.reapplyAfterStart) secs=\(seconds)")
-        await capture.start(config: config, thermalState: ProcessInfo.processInfo.thermalState.label, store: store)
+        await capture.start(config: config, detection: AppSettings.detectionParameters(), thermalState: ProcessInfo.processInfo.thermalState.label, store: store)
         if case .failed(let message) = capture.phase {
             print("[CosmoPix] AUTOTEST no pudo iniciar: \(message)")
             return
         }
         try? await Task.sleep(for: .seconds(seconds))
         await capture.stop(reason: "Prueba automática completada", thermalState: ProcessInfo.processInfo.thermalState.label)
-        print("[CosmoPix] AUTOTEST fin: \(capture.current?.endReason ?? "—") frames=\(capture.frames) carpeta=\(capture.current?.directoryName ?? "—")")
+        print("[CosmoPix] AUTOTEST fin: \(capture.current?.endReason ?? "—") frames=\(capture.frames) analizados=\(capture.current?.detection?.framesAnalyzed ?? -1) candidatos=\(capture.current?.detection?.candidateCount ?? -1) trazas=\(capture.current?.detection?.trackCount ?? -1) calientes=\(capture.current?.detection?.hotPixelCount ?? -1) carpeta=\(capture.current?.directoryName ?? "—")")
     }
 }

@@ -58,7 +58,7 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
 |---|---|---|
 | **1. Aplicación funcional** | ✅ Completa | Navegación con 5 pestañas y Ajustes, Dashboard con datos reales del dispositivo (estado térmico, batería, almacenamiento), permiso de cámara, inventario de los parámetros reales de cada cámara (ISO, exposición, resoluciones). |
 | **2. Captura experimental** | ✅ Completa y **verificada en el iPhone 15 Pro Max** | Sesiones de dark frames con exposición e ISO manuales; foco y balance de blancos bloqueados; estabilización y HDR desactivados; estadísticas por frame; guardado en CSV y PNG sin pérdida; historial de sesiones. |
-| 3. Detección de eventos | ⏳ Pendiente | Umbral estadístico (media + k·σ), agrupación de píxeles vecinos, mapa de píxeles calientes. |
+| **3. Detección de eventos** | ✅ Completa, verificada con eventos sintéticos y en el iPhone | Umbral calibrado con datos reales (≥ 30 y ≥ media + 5σ), agrupación de píxeles vecinos, clasificación puntual / traza por alargamiento, mapa persistente de píxeles calientes, `events.csv` y recortes PNG de cada evento. |
 | 4. Estadísticas | ⏳ Pendiente | Conteo de eventos, tasas por sesión, gráficos. |
 | 5. Pruebas reales | ⏳ Pendiente | Pruebas en el iPhone 15 Pro Max y documentación de resultados. |
 
@@ -75,6 +75,13 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
 - Aparecieron los **primeros frames con píxeles brillantes** (241 y 170 sobre un fondo de 0.24/255),
   que se analizarán con el detector de la Etapa 3.
 
+- **Detector de eventos (Etapa 3)** probado con 60 frames reales del iPhone a los que se les
+  inyectaron 30 eventos artificiales: los encontró **todos**, los clasificó bien y no dio
+  **ningún candidato falso**. Descartó los 278 píxeles calientes del sensor.
+- **Detector probado en el iPhone** (sesión de 3 min): 354 frames analizados, 183 brillos
+  descartados por ser píxeles calientes, **0 eventos candidatos**. Es coherente con la tasa baja
+  observada (≈ 0.4/min); para medirla bien se necesitan sesiones largas (próxima etapa).
+
 Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
 ## 📱 Pantallas
@@ -83,10 +90,10 @@ Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-re
 |---|---|
 | **Dashboard** | Estado del dispositivo y del sensor, resumen de sesiones |
 | **Captura** | Configuración experimental, iniciar o detener sesión, telemetría en vivo, parámetros aplicados |
-| **Detección** | Eventos candidatos (Etapa 3) |
+| **Detección** | Eventos candidatos de cada sesión: recortes ampliados, posición, tamaño, pico, tipo (puntual / traza) y tasa por minuto |
 | **Análisis** | Estadísticas (Etapa 4) |
 | **Historial** | Sesiones guardadas, detalle y exportación del CSV |
-| **Ajustes** | Umbral de detección y limitaciones del método |
+| **Ajustes** | Umbral absoluto, k·σ, tamaño mínimo y limitaciones del método |
 
 ## 🗂️ Estructura del código
 
@@ -100,6 +107,7 @@ CosmoPix/
 │   ├── Core/                  Tema visual y configuración
 │   ├── Modules/
 │   │   ├── SensorCapture/     Módulo 1: cámara, permisos, motor de captura
+│   │   ├── ParticleDetection/ Módulo 2: detector de eventos candidatos y píxeles calientes
 │   │   └── AndcoreData/       Módulo 4: sesiones, grabador de frames, almacenamiento
 │   └── Features/              Pantallas (Dashboard, Captura, Historial, Ajustes…)
 └── docs/
@@ -107,7 +115,7 @@ CosmoPix/
     └── anexos/                Material para los anexos del informe
 ```
 
-Los módulos 2 (Particle Detection) y 3 (Event Analysis) se agregarán en las próximas etapas.
+El módulo 3 (Event Analysis, estadísticas) se agregará en la próxima etapa.
 
 ## 💾 Datos que genera (formato para ANDCORE)
 
@@ -116,8 +124,10 @@ Cada sesión se guarda en el iPhone, en **Archivos → En mi iPhone → CosmoPix
 ```text
 Sessions/2026-12-02_14-03-27/
 ├── session.json   Metadatos: dispositivo, parámetros aplicados, conteos, estado térmico
-├── frames.csv     frame_index, t_seconds, exposure_s, iso, mean_luma, max_luma, saved_file
-└── frames/        frame_000000.png …  (PNG de 8 bits sin pérdida)
+├── frames.csv     Una fila por frame: tiempo, exposición e ISO reales, luminancia, candidatos
+├── events.csv     Una fila por evento: frame, tiempo, posición, nº de píxeles, pico, alargamiento, tipo
+├── frames/        frame_000000.png …  (PNG de 8 bits sin pérdida; incluye todo frame con candidatos)
+└── events/        event_0001.png …    (recorte de 48×48 de cada evento)
 ```
 
 Estos archivos se pueden copiar a la Raspberry Pi y analizar con **Python, OpenCV, pandas y NumPy**:
@@ -125,6 +135,8 @@ Estos archivos se pueden copiar a la Raspberry Pi y analizar con **Python, OpenC
 ```python
 import cv2, pandas as pd
 frames = pd.read_csv("frames.csv")
+events = pd.read_csv("events.csv")
+candidatos = events[events.kind != "pixel_caliente"]
 img = cv2.imread("frames/frame_000000.png", cv2.IMREAD_UNCHANGED)  # valores 0–255 originales
 ```
 
