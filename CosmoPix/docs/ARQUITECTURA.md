@@ -206,6 +206,25 @@ están programados a mano.
   error tipo I esperado con α = 0.05, y la app lo explica en el texto de conclusión.
 - Se corrigió durante la prueba: las barras con ancho relativo no se dibujaban en ejes numéricos.
 
+## Primera sesión larga (3 de diciembre de 2026)
+
+Sesión `2026-12-03_00-01-27`, 1 h 01 min, 0.5 s, ISO 12 320, cámara tapada con cinta, iPhone boca
+abajo en una caja de cartón con una rendija de ventilación y conectado al cargador.
+
+- **Estabilidad:** 7 385 frames, 7 377 analizados, ningún hueco mayor a 3 s entre frames. Una llamada
+  entrante (contestada desde la Mac) no interrumpió la captura.
+- **Oscuridad:** luminancia media máxima 1.67/255 en toda la sesión.
+- **Píxeles calientes:** el mapa creció de 477 a 2 623 píxeles; 4 576 brillos se descartaron por caer
+  en píxeles calientes. El ruido térmico aumenta durante una sesión larga con el cargador conectado.
+- **Candidatos:** 7 (5 puntuales, 2 trazas). Tasa 0.11/min (6.8/h), menor que la estimación inicial
+  de ≈ 0.4/min, que venía de una sesión de solo 3 minutos.
+- **Verificación con OpenCV** en la Raspberry Pi sobre los 743 PNG guardados: 7/7 coincidencias,
+  0 eventos de más y 0 de menos.
+- **Estadística** (intervalos de 5 min): λ = 6.0/h, IC 95 % 2.2–13.1; D = 14.0 (gl = 11, p = 0.47).
+  χ² de bondad de ajuste no aplicable todavía por pocos eventos.
+- **Pantalla de detalle de evento** añadida después de la sesión: recorte ampliado sin suavizado y
+  frame completo con brillo ×8, con el evento marcado y zoom de hasta ×60.
+
 ## Limitaciones técnicas
 
 1. **El video no es el sensor sin procesar.** `AVCaptureVideoDataOutput` entrega frames ya
@@ -233,4 +252,4 @@ están programados a mano.
 2. ✅ Captura: sesión AVFoundation con ISO y exposición bloqueados, dark frames, guardado y metadatos. **Verificada en el iPhone 15 Pro Max** (5 min estables).
 3. ✅ Detección: umbral absoluto + k·σ, agrupación de píxeles vecinos, alargamiento, mapa de píxeles calientes. Verificada con eventos sintéticos sobre frames reales y en una sesión real de 3 min.
 4. ✅ Estadísticas: tasa con IC exacto, ajuste a Poisson (dispersión y χ²), distribuciones, fondo y comparación entre sesiones. Verificadas contra SciPy.
-5. ⏳ Pruebas en el iPhone 15 Pro Max y documentación de resultados.
+5. ✅ Pruebas reales: sesión de 1 h con 7 candidatos, verificada con OpenCV en la Raspberry Pi.
