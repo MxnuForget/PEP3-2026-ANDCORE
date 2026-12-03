@@ -8,7 +8,8 @@
 //  3. Si el frame es válido (exposición manual ya aplicada, sin entrada de luz), lo pasa
 //     al detector de partículas (Módulo 2).
 //  4. Escribe una fila en frames.csv.
-//  5. Guarda como PNG de 8 bits sin pérdida: 1 de cada N frames, todos los frames con
+//  5. Cada ~0.5 s arma una miniatura para la vista en vivo (máximo de bloques de 8×8 px, brillo ×8).
+//  6. Guarda como PNG de 8 bits sin pérdida: 1 de cada N frames, todos los frames con
 //     candidatos y un recorte de 48×48 de cada evento (en otra cola, para no frenar la captura).
 //
 
@@ -28,6 +29,19 @@ nonisolated struct FrameStats: Sendable {
     let saved: Bool
     let analyzed: Bool
     let newCandidates: Int
+    /// Miniatura para la vista en vivo (solo en algunos frames).
+    let preview: LivePreview?
+    /// Posición normalizada (0…1) de los eventos nuevos de este frame.
+    let eventPositions: [CGPoint]
+}
+
+/// Miniatura del sensor: cada píxel es el máximo de un bloque de `block`×`block` píxeles
+/// (así un impacto de 1 píxel sigue visible) con el brillo multiplicado. Solo para mostrar.
+nonisolated struct LivePreview: Sendable {
+    let pixels: [UInt8]
+    let width: Int
+    let height: Int
+    let block: Int
 }
 
 nonisolated struct RecorderSummary: Sendable {
@@ -41,6 +55,9 @@ nonisolated struct RecorderSummary: Sendable {
 nonisolated final class SessionRecorder: @unchecked Sendable {
     static let csvHeader = "frame_index,t_seconds,exposure_s,iso,mean_luma,sigma_luma,max_luma,analyzed,candidates,saved_file\n"
     static let cropSize = 48
+    static let previewBlock = 8
+    static let previewGain: Float = 8
+    static let previewInterval = 0.45
 
     let directory: URL
     private let framesDirectory: URL
@@ -61,6 +78,9 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
     private var savedCount = 0
     private var meanSum = 0.0
     private var maxLuma: Float = 0
+    private var lastPreviewTime = -Double.infinity
+    private var bandMax: [Float] = []
+    private var poolRow: [Float] = []
 
     /// - Parameter targetExposure: exposición manual esperada (s). Los frames cuyo EXIF difiere
     ///   más de un 5 % (los primeros, con autoexposición) no se analizan.
@@ -105,6 +125,18 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
         var sumSquares = 0.0
         var frameMax: Float = 0
         let n = vDSP_Length(width)
+
+        // Miniatura en vivo: se arma en la misma pasada, con operaciones vectoriales.
+        let block = Self.previewBlock
+        let outW = width / block, outH = height / block
+        var previewPixels: [UInt8]?
+        if timestamp - lastPreviewTime >= Self.previewInterval, outW > 0, outH > 0 {
+            lastPreviewTime = timestamp
+            previewPixels = [UInt8](repeating: 0, count: outW * outH)
+            if bandMax.count != width { bandMax = [Float](repeating: 0, count: width) }
+            if poolRow.count != outW { poolRow = [Float](repeating: 0, count: outW) }
+        }
+
         for y in 0..<height {
             let row = base + y * bytesPerRow
             var rowSum: Float = 0
@@ -120,6 +152,9 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
             sumSquares += Double(rowSq)
             rowMax[y] = rowPeak
             frameMax = max(frameMax, rowPeak)
+            if previewPixels != nil, y / block < outH {
+                accumulatePreview(row: y, block: block, outW: outW, n: n, into: &previewPixels!)
+            }
         }
         let count = Double(width * height)
         let meanD = sum / count
@@ -197,7 +232,41 @@ nonisolated final class SessionRecorder: @unchecked Sendable {
 
         return FrameStats(index: index, mean: mean, max: frameMax,
                           exposureSeconds: exposure, iso: iso, saved: !savedName.isEmpty,
-                          analyzed: analyzed, newCandidates: newEvents.count)
+                          analyzed: analyzed, newCandidates: newEvents.count,
+                          preview: previewPixels.map { LivePreview(pixels: $0, width: outW, height: outH, block: block) },
+                          eventPositions: newEvents.map { CGPoint(x: $0.x / Double(width), y: $0.y / Double(height)) })
+    }
+
+    /// Junta la fila actual (ya convertida a Float en rowBuffer) en el máximo de su franja;
+    /// al cerrar la franja reduce cada bloque horizontal y escribe una fila de la miniatura.
+    private func accumulatePreview(row y: Int, block: Int, outW: Int, n: vDSP_Length, into pixels: inout [UInt8]) {
+        rowBuffer.withUnsafeBufferPointer { src in
+            bandMax.withUnsafeMutableBufferPointer { band in
+                if y % block == 0 {
+                    band.baseAddress!.update(from: src.baseAddress!, count: src.count)
+                } else {
+                    vDSP_vmax(src.baseAddress!, 1, band.baseAddress!, 1, band.baseAddress!, 1, n)
+                }
+            }
+        }
+        guard y % block == block - 1 else { return }
+        let count = vDSP_Length(outW)
+        var gain = Self.previewGain
+        var low: Float = 0, high: Float = 255
+        bandMax.withUnsafeBufferPointer { band in
+            poolRow.withUnsafeMutableBufferPointer { out in
+                let o = out.baseAddress!
+                vDSP_mmov(band.baseAddress!, o, 1, count, vDSP_Length(block), 1)
+                for k in 1..<block {
+                    vDSP_vmax(band.baseAddress! + k, vDSP_Stride(block), o, 1, o, 1, count)
+                }
+                vDSP_vsmul(o, 1, &gain, o, 1, count)
+                vDSP_vclip(o, 1, &low, &high, o, 1, count)
+                pixels.withUnsafeMutableBufferPointer { dst in
+                    vDSP_vfixu8(o, 1, dst.baseAddress! + (y / block) * outW, 1, count)
+                }
+            }
+        }
     }
 
     /// Llamar después de detener la cámara: cierra la detección, escribe events.csv,

@@ -41,6 +41,18 @@ final class CaptureController {
     private(set) var candidates = 0
     private(set) var analyzed = 0
 
+    /// Vista en vivo: última miniatura del sensor y eventos recientes (posición normalizada).
+    struct LiveMarker: Identifiable {
+        let id: Int
+        let point: CGPoint
+        let date: Date
+    }
+    private(set) var liveImage: CGImage?
+    private(set) var liveBlock = 8
+    private(set) var liveMarkers: [LiveMarker] = []
+    /// Segundos que un evento sigue marcado en la vista en vivo.
+    static let markerLifetime: TimeInterval = 20
+
     var isRunning: Bool { phase == .running }
     var isBusy: Bool { phase == .starting || phase == .stopping }
     var elapsed: TimeInterval { current.map { now.timeIntervalSince($0.startDate) } ?? 0 }
@@ -71,6 +83,7 @@ final class CaptureController {
         self.store = store
         frames = 0; dropped = 0; saved = 0; candidates = 0; analyzed = 0
         lastMean = 0; lastMax = 0; lastExposure = nil; lastISO = nil
+        liveImage = nil; liveMarkers = []
 
         let startDate = Date()
         let directoryName = SessionStore.makeDirectoryName(for: startDate)
@@ -162,12 +175,29 @@ final class CaptureController {
         if stats.saved { saved += 1 }
         if stats.analyzed { analyzed += 1 }
         candidates += stats.newCandidates
+        if let preview = stats.preview {
+            liveImage = Self.makeImage(preview)
+            liveBlock = preview.block
+        }
+        let date = Date()
+        liveMarkers.removeAll { date.timeIntervalSince($0.date) > Self.markerLifetime }
+        for point in stats.eventPositions {
+            liveMarkers.append(LiveMarker(id: candidates * 1000 + liveMarkers.count, point: point, date: date))
+        }
         if stats.newCandidates > 0 {
             print("[CosmoPix] frame \(stats.index): \(stats.newCandidates) candidato(s), max=\(stats.max)")
         }
         if stats.index < 10 || stats.index % 30 == 0 {
             print("[CosmoPix] frame \(stats.index): exp=\(stats.exposureSeconds ?? -1) s ISO=\(stats.iso ?? -1) media=\(stats.mean) max=\(stats.max)")
         }
+    }
+
+    private static func makeImage(_ preview: LivePreview) -> CGImage? {
+        guard let provider = CGDataProvider(data: Data(preview.pixels) as CFData) else { return nil }
+        return CGImage(width: preview.width, height: preview.height, bitsPerComponent: 8, bitsPerPixel: 8,
+                       bytesPerRow: preview.width, space: CGColorSpaceCreateDeviceGray(),
+                       bitmapInfo: CGBitmapInfo(rawValue: 0), provider: provider, decode: nil,
+                       shouldInterpolate: false, intent: .defaultIntent)
     }
 
     private func startTicker() {
