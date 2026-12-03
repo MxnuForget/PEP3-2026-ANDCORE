@@ -98,7 +98,12 @@ struct SessionEventsView: View {
                         .foregroundStyle(Theme.secondaryText)
                 }
                 ForEach(visible) { event in
-                    EventRow(event: event, directory: SessionStore.directory(for: session))
+                    let directory = SessionStore.directory(for: session)
+                    NavigationLink {
+                        EventDetailView(event: event, directory: directory)
+                    } label: {
+                        EventRow(event: event, directory: directory)
+                    }
                 }
             } header: {
                 Text("Eventos")
@@ -152,28 +157,9 @@ private struct EventRow: View {
             .font(.caption.monospacedDigit())
             .foregroundStyle(Theme.secondaryText)
         }
-        .task { image = Self.stretched(directory.appending(path: event.cropFile)) }
-    }
-
-    /// Carga el recorte y estira el contraste (mín→0, máx→255) solo para verlo.
-    nonisolated static func stretched(_ url: URL) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        let w = image.width, h = image.height
-        var pixels = [UInt8](repeating: 0, count: w * h)
-        let drawn = pixels.withUnsafeMutableBytes { buf -> Bool in
-            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8,
-                                      bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
-                                      bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
+        .task {
+            let url = directory.appending(path: event.cropFile)
+            image = await Task.detached(priority: .utility) { EventImages.stretched(url) }.value
         }
-        guard drawn, let lo = pixels.min(), let hi = pixels.max(), hi > lo else { return image }
-        let scale = 255 / Double(hi - lo)
-        for i in pixels.indices { pixels[i] = UInt8(min(255, Double(pixels[i] - lo) * scale)) }
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return image }
-        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w,
-                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
-                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }
