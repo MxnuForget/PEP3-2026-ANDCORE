@@ -31,6 +31,10 @@ struct CaptureView: View {
                     if camera.isAuthorized {
                         configuration
                         controls
+                        if capture.current != nil, let image = capture.liveImage {
+                            LiveSensorPanel(image: image, block: capture.liveBlock, markers: capture.liveMarkers,
+                                            now: capture.now, running: capture.isRunning)
+                        }
                         if capture.current != nil { telemetry }
                         if let applied = capture.current?.settings { AppliedSettingsPanel(settings: applied) }
                         cameraInventory
@@ -189,6 +193,57 @@ struct CaptureView: View {
             saveEveryNthFrame: saveEvery,
             maxDurationMinutes: maxMinutes
         )
+    }
+}
+
+/// Vista en vivo del sensor tapado. No es la imagen de la cámara tal cual (sería negra):
+/// cada punto es el píxel más brillante de un bloque y el brillo está multiplicado por 8.
+struct LiveSensorPanel: View {
+    let image: CGImage
+    let block: Int
+    let markers: [CaptureController.LiveMarker]
+    let now: Date
+    let running: Bool
+
+    var body: some View {
+        Panel(title: running ? "Vista en vivo del sensor" : "Último frame del sensor", systemImage: "dot.viewfinder") {
+            Image(decorative: image, scale: 1)
+                .interpolation(.none)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .overlay {
+                    GeometryReader { geo in
+                        ForEach(markers) { marker in
+                            let age = now.timeIntervalSince(marker.date)
+                            Circle()
+                                .stroke(Theme.accent, lineWidth: 2.5)
+                                .frame(width: 34, height: 34)
+                                .position(x: marker.point.x * geo.size.width, y: marker.point.y * geo.size.height)
+                                .opacity(max(0.25, 1 - age / CaptureController.markerLifetime))
+                        }
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if running {
+                        Label("EN VIVO", systemImage: "circle.fill")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.red)
+                            .padding(6)
+                            .background(.black.opacity(0.6), in: Capsule())
+                            .padding(6)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 8))
+                .animation(.easeOut(duration: 0.3), value: markers.map(\.id))
+            if let latest = markers.last, now.timeIntervalSince(latest.date) < 5 {
+                Label("¡Nuevo evento candidato!", systemImage: "sparkle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            Text("Cada punto es el píxel más brillante de un bloque de \(block)×\(block) del sensor, con el brillo multiplicado ×8. Los puntos fijos son píxeles calientes; un evento candidato aparece marcado con un círculo. Solo es para ver: no cambia la medición.")
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryText)
+        }
     }
 }
 
