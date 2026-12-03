@@ -53,7 +53,7 @@ Procedimiento experimental:
 
 Sin dependencias externas: todo se hace con frameworks de Apple.
 
-## 📊 Avance (actualizado el 2 de diciembre de 2026)
+## 📊 Avance (actualizado el 3 de diciembre de 2026)
 
 | Etapa | Estado | Detalle |
 |---|---|---|
@@ -61,7 +61,7 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
 | **2. Captura experimental** | ✅ Completa y **verificada en el iPhone 15 Pro Max** | Sesiones de dark frames con exposición e ISO manuales; foco y balance de blancos bloqueados; estabilización y HDR desactivados; estadísticas por frame; guardado en CSV y PNG sin pérdida; historial de sesiones. |
 | **3. Detección de eventos** | ✅ Completa, verificada con eventos sintéticos y en el iPhone | Umbral calibrado con datos reales (≥ 30 y ≥ media + 5σ), agrupación de píxeles vecinos, clasificación puntual / traza por alargamiento, mapa persistente de píxeles calientes, `events.csv` y recortes PNG de cada evento. |
 | **4. Estadísticas** | ✅ Completa, verificada contra SciPy | Tasa por minuto con intervalo de confianza exacto de Poisson, prueba de dispersión y χ² de bondad de ajuste, histogramas, evolución del fondo y comparación de tasas entre sesiones (Swift Charts). |
-| 5. Pruebas reales | ⏳ Pendiente | Pruebas en el iPhone 15 Pro Max y documentación de resultados. |
+| **5. Pruebas reales** | ✅ Completa | Sesión real de **1 hora** en el iPhone 15 Pro Max: 7 eventos candidatos (2 con traza), verificados 7/7 con OpenCV en la Raspberry Pi. Ver resultados abajo. |
 
 ### Lo que ya se verificó
 - La app compila sin errores ni warnings, tanto para el simulador como para el iPhone.
@@ -87,6 +87,48 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
   SciPy: coinciden hasta 12 decimales. Pantalla probada con la sesión real y con una sesión
   sintética de Poisson de 60 minutos.
 
+## 🌌 Resultados de la primera sesión larga (3 de diciembre de 2026)
+
+Sesión `2026-12-03_00-01-27`: iPhone 15 Pro Max con la cámara trasera tapada con cinta, boca abajo
+dentro de una caja de cartón y conectado al cargador, en Cochabamba (≈ 2 560 m s. n. m.).
+
+| Dato | Valor |
+|---|---|
+| Duración | 1 h 01 min (00:01 a 01:03, hora de Bolivia) |
+| Exposición / ISO | 0.5 s por frame · ISO 12 320 |
+| Frames analizados | **7 377** (8 descartados) · ningún hueco en la captura |
+| Exposición efectiva | **61.5 min** |
+| Fondo del sensor | luminancia media ≤ 1.67 / 255 (sin entrada de luz) |
+| Píxeles calientes excluidos | 2 623 píxeles · 4 576 brillos descartados |
+| **Eventos candidatos** | **7**: 5 puntuales y **2 con traza** |
+| Tasa | **0.11 / min ≈ 6.8 / h** |
+
+| # | Tiempo | Tipo | Píxeles | Pico | Alargamiento | Comentario |
+|---|---|---|---|---|---|---|
+| 1 | 26 min 18 s | Puntual | 16 | 181 | 1.3 | Mancha compacta |
+| 2 | 26 min 37 s | Puntual | 67 | 222 | 1.7 | El más brillante |
+| 3 | 34 min 32 s | **Traza** | 123 | 175 | **9.6** | Línea de 33 × 7 px: el candidato más claro |
+| 4 | 34 min 54 s | **Traza** | 22 | 164 | 2.6 | Traza corta en el borde del sensor |
+| 5 | 54 min 37 s | Puntual | 25 | 105 | 1.3 | Mancha compacta |
+| 6 | 58 min 35 s | Puntual | 5 | 79 | 1.0 | Débil, forma de "+" |
+| 7 | 1 h 0 min 25 s | Puntual | 5 | 46 | 1.0 | Débil, forma de "+" |
+
+**Verificación independiente:** los 743 frames PNG guardados se procesaron en la Raspberry Pi con
+OpenCV, con otro algoritmo (fotograma oscuro de referencia + umbral + contornos). Encontró
+**los mismos 7 eventos, en los mismos frames y posiciones**: 7 coincidencias, 0 de más y 0 de menos.
+
+**Análisis estadístico** (intervalos de 5 min de exposición, 12 intervalos completos, 6 eventos):
+- Tasa λ = **6.0 eventos por hora**, IC 95 % exacto: **2.2 a 13.1**.
+- Varianza / media = 1.27; prueba de dispersión D = 14.0 con 11 gl, **p = 0.47**: no se rechaza
+  que los conteos sigan una distribución de Poisson.
+- Probabilidad de detectar al menos 5 eventos en la próxima hora: **71.6 %**.
+- La prueba χ² de bondad de ajuste todavía no se puede aplicar: con 6 eventos no se forman clases
+  con frecuencia esperada ≥ 5. Hacen falta más horas de datos.
+
+**Interpretación honesta:** los eventos 3 y 4 tienen la forma alargada que deja una partícula
+cargada que cruza el sensor en ángulo. Los eventos 6 y 7 son débiles y simétricos: pueden ser ruido
+del procesador de imagen. Ninguno es una detección confirmada de un muón.
+
 Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
 ## 📱 Pantallas
@@ -95,7 +137,7 @@ Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-re
 |---|---|
 | **Dashboard** | Estado del dispositivo y del sensor, resumen de sesiones |
 | **Captura** | Configuración experimental, iniciar o detener sesión, telemetría en vivo, parámetros aplicados |
-| **Detección** | Eventos candidatos de cada sesión: recortes ampliados, posición, tamaño, pico, tipo (puntual / traza) y tasa por minuto |
+| **Detección** | Eventos candidatos de cada sesión: recortes, posición, tamaño, pico, tipo (puntual / traza) y tasa por minuto. Al tocar un evento se ve el recorte ampliado píxel a píxel y el frame completo con el evento marcado, con zoom de hasta ×60 |
 | **Análisis** | Tasa con IC 95 %, ¿siguen una distribución de Poisson?, características de los candidatos, fondo del sensor, comparación entre sesiones |
 | **Historial** | Sesiones guardadas, detalle y exportación del CSV |
 | **Ajustes** | Umbral absoluto, k·σ, tamaño mínimo y limitaciones del método |
@@ -174,8 +216,9 @@ Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 | Python + OpenCV | Swift + SwiftUI + AVFoundation |
 | Observación y estadística astronómica | Captura con el CMOS y registro de eventos candidatos |
 
-Los dos desarrollos son **independientes**. El intercambio de datos (CSV y PNG hacia la Raspberry
-Pi) es el siguiente paso de integración y **todavía no está implementado**.
+La integración ya funciona: las sesiones de CosmoPix (CSV y PNG) se copian a la Raspberry Pi, que
+las importa, las verifica con OpenCV, las cruza con el sensor BME280 y las publica en un dashboard
+web. Ver [RaspberryPi/README.md](../RaspberryPi/README.md).
 
 ---
 
