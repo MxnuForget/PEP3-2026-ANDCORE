@@ -28,10 +28,11 @@ Hasta el momento se trabajó en la preparación inicial del equipo:
 | Herramientas | Se instalaron o comprobaron Git 2.47.3, `python3-venv`, `python3-pip` y `python3-dev`. |
 | Organización | Se creó la estructura inicial de carpetas para separar las distintas partes del proyecto. |
 | Cámara | Seguimos buscando una cámara compatible con la Raspberry Pi 4. Como alternativa se usa la cámara del iPhone mediante la app CosmoPix. |
-| App móvil CosmoPix | App iOS instalada y probada en el iPhone 15 Pro Max: captura *dark frames* de forma estable (5 min, 602 frames, exposición 0.5 s, ISO 12 500) y guarda CSV y PNG. Ya aparecieron los primeros frames con píxeles brillantes. |
-| Programación | El grupo continúa trabajando en el desarrollo del código Python. |
+| App móvil CosmoPix | App iOS completa e instalada en el iPhone 15 Pro Max: captura *dark frames*, detecta eventos candidatos y calcula la estadística. Primera sesión larga (1 h): **7 eventos candidatos, 2 con traza**. |
+| Programación | Código Python de la estación terminado y funcionando en la Raspberry Pi con datos reales: importación de sesiones, verificación con OpenCV, estadística, índice Kp y dashboard web. |
+| Sensor ambiental | BME280 comprado; falta soldarle los pines para conectarlo. El código ya está listo. |
 
-Por ahora, el avance corresponde principalmente a la preparación del hardware y del entorno de trabajo. Los módulos del observatorio todavía deben desarrollarse y probarse.
+El hardware y el entorno quedaron preparados, y el software de las dos partes (iPhone y Raspberry Pi) ya funciona con datos reales. Los resultados están más abajo, en [Primeros resultados reales](#-primeros-resultados-reales-3-de-diciembre-de-2026).
 
 ## 📱 CosmoPix: la cámara del iPhone como sensor
 
@@ -45,7 +46,7 @@ Con la cámara **completamente tapada**, el sensor CMOS no recibe luz. Si aun as
 
 1. Captura **imágenes oscuras (dark frames)** con exposición e ISO fijos.
 2. Mide los píxeles de cada imagen y guarda los datos (CSV + PNG sin pérdida).
-3. Más adelante detectará agrupaciones de píxeles brillantes como **eventos candidatos** y calculará estadísticas.
+3. Detecta agrupaciones de píxeles brillantes como **eventos candidatos** y calcula sus estadísticas.
 
 Un píxel brillante no siempre es una partícula: también puede ser ruido térmico o un píxel defectuoso. Por eso hablamos de **eventos candidatos** y la validación estadística es parte del proyecto, lo que conecta con la materia de Probabilidad y Estadística.
 
@@ -56,12 +57,31 @@ Un píxel brillante no siempre es una partícula: también puede ser ruido térm
 | 2. Captura de dark frames y guardado de datos | ✅ Completa y verificada en el iPhone 15 Pro Max |
 | 3. Detección de eventos candidatos | ✅ Completa y verificada (eventos sintéticos + sesión real en el iPhone) |
 | 4. Estadísticas e historial | ✅ Completa (Poisson, IC exacto, pruebas χ², verificadas contra SciPy) |
-| 5. Pruebas reales en el iPhone 15 Pro Max | ⏳ En curso (sesiones cortas listas; faltan sesiones largas) |
+| 5. Pruebas reales en el iPhone 15 Pro Max | ✅ Sesión de 1 hora con 7 eventos candidatos, verificados 7/7 con OpenCV |
 
 ### Herramientas
 iPhone 15 Pro Max · MacBook Pro · Xcode 26.6 · Swift · SwiftUI · AVFoundation · Accelerate · Core Image · Git y GitHub
 
 **Primera prueba real (2 de diciembre):** con la cámara tapada con cinta aislante, el iPhone registró 602 imágenes oscuras en 5 minutos sin perder ninguna. El fondo quedó casi negro (0.24 sobre 255) y dos imágenes mostraron píxeles muy brillantes (241 y 170), posibles eventos que se analizarán en la etapa de detección. También se descubrió que la exposición máxima estable del iPhone es de 0.5 s. Todo está documentado en las [pruebas reales](CosmoPix/docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
+
+## 🌌 Primeros resultados reales (3 de diciembre de 2026)
+
+Sesión de **1 hora** con el iPhone 15 Pro Max tapado dentro de una caja, en Cochabamba:
+
+| Resultado | Valor |
+|---|---|
+| Frames analizados | 7 377 de 0.5 s (61.5 min de exposición efectiva), sin interrupciones |
+| Eventos candidatos | **7**: 5 puntuales y **2 con traza** (la más larga: 33 píxeles, alargamiento 9.6) |
+| Verificación independiente | OpenCV en la Raspberry Pi encontró **los mismos 7 eventos** (7/7, 0 de más) |
+| Tasa | **λ = 6.0 eventos por hora**, IC 95 % exacto: 2.2 – 13.1 |
+| ¿Siguen una distribución de Poisson? | Varianza/media = 1.27; prueba de dispersión p = 0.47 → **no se rechaza** |
+| Predicción | P(al menos 5 eventos en la próxima hora) = **71.6 %** |
+
+Un evento candidato **no** es una detección confirmada de un muón: también puede ser ruido del
+sensor o del procesador de imagen. Con más horas de datos se podrá aplicar la prueba χ² de bondad
+de ajuste y estimar la tasa con más precisión. Detalle en el
+[README de CosmoPix](CosmoPix/README.md#-resultados-de-la-primera-sesión-larga-3-de-diciembre-de-2026)
+y en el [README de la Raspberry Pi](RaspberryPi/README.md#resultados-con-datos-reales-3-de-diciembre-de-2026).
 
 Los datos que genera la app (CSV y PNG) se copian a la Raspberry Pi y se analizan con Python y OpenCV: ver [RaspberryPi/](RaspberryPi/README.md).
 
@@ -138,7 +158,7 @@ Esta es la estructura que se preparó en la Raspberry Pi para organizar el traba
 
 Para la app móvil se utilizan además un **iPhone 15 Pro Max**, **Xcode 26.6**, **Swift / SwiftUI**, **AVFoundation** y **Accelerate** (ver [CosmoPix](CosmoPix/)).
 
-Para las siguientes etapas se tiene previsto trabajar con herramientas como OpenCV, NumPy, pandas, SciPy, Matplotlib y Streamlit. También se considera utilizar información abierta de NASA y NOAA. Su integración se realizará conforme avance el desarrollo.
+En la Raspberry Pi se usan **OpenCV, NumPy, pandas, SciPy, SQLite y Streamlit**, y datos abiertos del índice geomagnético Kp (GFZ Potsdam y NOAA SWPC). Para la fase 2 se considera utilizar también las APIs abiertas de NASA.
 
 ## Integrantes y responsabilidades
 
@@ -148,7 +168,7 @@ Para las siguientes etapas se tiene previsto trabajar con herramientas como Open
 | Jhenny Puma Velásquez | Investigación y desarrollo. |
 | Marcelo Andrés Gantier Rodríguez | Dashboard. |
 
-El grupo continúa avanzando en el código Python y en la búsqueda de una cámara adecuada para la Raspberry Pi 4.
+Como cámara se usa el iPhone 15 Pro Max mediante la app CosmoPix, mientras se consigue una cámara compatible con la Raspberry Pi 4.
 
 ## Evidencias del trabajo
 
@@ -160,26 +180,27 @@ Estas imágenes corresponden al proceso realizado y sirven como respaldo del ava
 
 | Parte | Estado |
 |---|---|
-| CosmoPix: captura, detección y estadística en el iPhone | ✅ Verificada en el iPhone 15 Pro Max |
-| Python: importar sesiones reales de CosmoPix | ✅ Probado con una sesión real |
-| Python: verificación con OpenCV sobre los PNG reales | ✅ Probada (eventos inyectados: 6/6) |
-| Python: registro del BME280 y cruce por hora | 🟡 Código probado con lecturas simuladas; falta el sensor físico |
-| Python: índice Kp, estadística y dashboard | 🟡 Listos; falta la sesión larga de datos reales |
+| CosmoPix: captura, detección, estadística y detalle de eventos con zoom | ✅ Verificada en el iPhone 15 Pro Max con la sesión de 1 hora |
+| Python: importar sesiones reales de CosmoPix | ✅ Funcionando en la Raspberry Pi con la sesión de 1 hora |
+| Python: verificación con OpenCV sobre los PNG reales | ✅ 7/7 eventos reales coinciden con la app (y 6/6 inyectados) |
+| Python: índice Kp, estadística y dashboard | ✅ Funcionando en la Raspberry Pi con datos reales |
+| Python: registro del BME280 y cruce por hora | 🟡 Código probado con lecturas simuladas; falta soldar y conectar el sensor |
 
 Instrucciones de instalación y uso en [RaspberryPi/README.md](RaspberryPi/README.md).
 
 ## Próximas tareas
 
-- Conectar el sensor BME280 y probarlo en la Raspberry Pi.
-- Sesión larga de captura (toda una noche) con el BME280 registrando al mismo tiempo.
-- Importar la sesión, verificarla con OpenCV y publicar los resultados en el dashboard.
+- Soldar los pines del BME280, conectarlo y probarlo en la Raspberry Pi.
+- Nuevas sesiones con el BME280 registrando al mismo tiempo, para la regresión con presión y temperatura.
+- Acumular más horas de captura para aplicar la prueba χ² y reducir el intervalo de confianza.
 - Informe final y presentación.
 - Fase 2 (próximo año): NASA NeoWs, meteoros, red de estaciones.
 
-## Fuentes que se tienen previstas
+## Fuentes de datos
 
-- NASA Open APIs: https://api.nasa.gov
+- Índice Kp, GFZ Potsdam: https://kp.gfz.de (Matzka et al., 2021, doi:10.5880/Kp.0001)
 - NOAA Space Weather Prediction Center: https://www.swpc.noaa.gov
+- NASA Open APIs (prevista para la fase 2): https://api.nasa.gov
 
 ---
 
