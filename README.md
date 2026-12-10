@@ -97,6 +97,8 @@ y en el [README de la Raspberry Pi](RaspberryPi/README.md#resultados-con-datos-r
 | Verificación en la Raspberry Pi | Sesión recibida por Wi-Fi (9.5 GB); OpenCV confirmó **44 de 44** eventos de la app |
 | ¿Se repite el resultado? | Comparada con la sesión del 3 de diciembre: χ² = 0.07, **p = 0.79** → la misma tasa |
 | Tasa combinada | 51 eventos en 6.8 h = **7.5 por hora** (IC 95 %: 5.6 – 9.8) |
+| Sesión de la mañana (10 dic, enviada en vivo por Wi-Fi) | 9 eventos en 1.42 h = 6.3 por hora, misma tasa que la noche (p = 0.62) · OpenCV confirmó **9 de 9** |
+| Las tres sesiones juntas | **60 eventos en 8.24 h = 7.3 por hora** (IC 95 %: 5.6 – 9.4) · homogéneas (p = 0.87) |
 | Predicción | P(al menos 5 eventos en la próxima hora) = **87.5 %** |
 
 ![Trazas y destellos de la noche](CosmoPix/docs/resultados_noche_2026-12-10.png)
