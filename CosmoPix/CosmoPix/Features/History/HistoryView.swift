@@ -13,20 +13,22 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if store.sessions.isEmpty {
-                    ContentUnavailableView {
-                        Label("Sin sesiones registradas", systemImage: "clock.arrow.circlepath")
-                    } description: {
-                        Text("Inicia una sesión de dark frames desde la pestaña Captura.")
-                    }
-                    .foregroundStyle(.white)
-                } else {
-                    List(store.sessions) { session in
-                        NavigationLink(value: session) { SessionRow(session: session) }
-                            .listRowBackground(Theme.panel)
+            ScrollView {
+                VStack(spacing: 12) {
+                    if store.sessions.isEmpty {
+                        PendingModuleView(title: "Sin observaciones todavía", systemImage: "clock.fill",
+                                          priority: "Aquí quedará cada noche de observación",
+                                          detail: "Empieza una desde la pestaña Observar.")
+                    } else {
+                        ForEach(store.sessions) { session in
+                            NavigationLink(value: session) { SessionRow(session: session) }
+                                .buttonStyle(.plain)
+                        }
+                        FunFact(text: "Todos los datos también están en la app Archivos → En mi iPhone → CosmoPix → Sessions, y se envían a la Raspberry Pi si está activada.",
+                                systemImage: "folder.fill", tint: Theme.cyan)
                     }
                 }
+                .padding()
             }
             .instrumentScreen()
             .navigationTitle("Historial")
@@ -41,22 +43,43 @@ private struct SessionRow: View {
     let session: ExperimentSession
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(session.startDate.formatted(date: .abbreviated, time: .shortened))
+        let count = session.detection?.candidateCount ?? 0
+        HStack(spacing: 14) {
+            VStack(spacing: 0) {
+                Text(session.startDate.formatted(.dateTime.day()))
+                    .font(.title2.weight(.heavy))
+                Text(session.startDate.formatted(.dateTime.month(.abbreviated)).uppercased())
+                    .font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(.white)
+            .frame(width: 54, height: 54)
+            .background(Theme.gradient(Theme.violet), in: RoundedRectangle(cornerRadius: 14))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(session.startDate.formatted(date: .omitted, time: .shortened) + " · " + session.durationLabel)
                     .font(.headline)
                     .foregroundStyle(.white)
-                Spacer()
+                HStack(spacing: 6) {
+                    Label("\(count)", systemImage: "sparkles")
+                        .foregroundStyle(count > 0 ? Theme.cyan : Theme.secondaryText)
+                    if let tracks = session.detection?.trackCount, tracks > 0 {
+                        Label("\(tracks)", systemImage: "bolt.fill").foregroundStyle(Theme.magenta)
+                    }
+                    Text("· \(DashboardView.compact(session.frameCount)) fotos")
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .font(.caption.weight(.semibold))
                 if !session.isComplete {
                     Text("INCOMPLETA")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(Theme.warn)
                 }
             }
-            Text("\(session.frameCount) frames · \(session.settings.exposureSeconds.exposureLabel) · ISO \(Int(session.settings.iso)) · \(session.durationLabel)")
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(Theme.secondaryText)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(Theme.secondaryText)
         }
+        .padding(12)
+        .cardBackground(tint: count > 0 ? Theme.cyan : Theme.violet, radius: 18)
     }
 }
 

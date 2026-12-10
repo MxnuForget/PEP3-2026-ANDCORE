@@ -53,7 +53,7 @@ Procedimiento experimental:
 
 Sin dependencias externas: todo se hace con frameworks de Apple.
 
-## 📊 Avance (actualizado el 3 de diciembre de 2026)
+## 📊 Avance (actualizado el 10 de diciembre de 2026)
 
 | Etapa | Estado | Detalle |
 |---|---|---|
@@ -62,6 +62,9 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
 | **3. Detección de eventos** | ✅ Completa, verificada con eventos sintéticos y en el iPhone | Umbral calibrado con datos reales (≥ 30 y ≥ media + 5σ), agrupación de píxeles vecinos, clasificación puntual / traza por alargamiento, mapa persistente de píxeles calientes, `events.csv` y recortes PNG de cada evento. |
 | **4. Estadísticas** | ✅ Completa, verificada contra SciPy | Tasa por minuto con intervalo de confianza exacto de Poisson, prueba de dispersión y χ² de bondad de ajuste, histogramas, evolución del fondo y comparación de tasas entre sesiones (Swift Charts). |
 | **5. Pruebas reales** | ✅ Completa | Sesión real de **1 hora** en el iPhone 15 Pro Max: 7 eventos candidatos (2 con traza), verificados 7/7 con OpenCV en la Raspberry Pi. Ver resultados abajo. |
+| **6. Sesión de toda la noche** | ✅ Completa | **5 h 48 min**, 41 711 frames, **44 candidatos (6 con traza)**, 7.6 / h. La χ² de bondad de ajuste ya se puede aplicar y es compatible con Poisson; la tasa coincide con la de la primera sesión. |
+| **7. Interfaz para el público** | ✅ Completa | Rediseño con colores vivos, explicación de los rayos cósmicos, galería de eventos, fórmulas con los valores reales, calculadora de proyecciones, fuentes de error y modo sencillo / científico. |
+| **8. Envío a la Raspberry Pi** | 🟡 Programado | La app envía cada sesión por Wi-Fi a `raspberry/cosmopix_receiver.py`, incluso durante la captura. Falta la prueba en la Pi real. |
 
 ### Lo que ya se verificó
 - La app compila sin errores ni warnings, tanto para el simulador como para el iPhone.
@@ -131,16 +134,65 @@ del procesador de imagen. Ninguno es una detección confirmada de un muón.
 
 Detalle de las pruebas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md#pruebas-reales-en-el-iphone-15-pro-max-2-de-diciembre-de-2026).
 
+## 🌙 Resultados de la sesión de toda la noche (10 de diciembre de 2026)
+
+Sesión `2026-12-10_03-10-51`: iPhone 15 Pro Max con la cámara tapada, boca abajo y conectado al
+cargador, en Cochabamba (≈ 2 560 m s. n. m.), de 03:10 a 08:58 (hora de Bolivia).
+
+| Dato | Primera sesión (3 dic) | **Toda la noche (10 dic)** |
+|---|---|---|
+| Duración / exposición efectiva | 1 h 01 min / 61.5 min | **5 h 48 min / 347.6 min** |
+| Frames analizados | 7 377 | **41 711** (0 descartados) |
+| Exposición / ISO | 0.5 s · ISO 12 320 | 0.5 s · ISO 12 320 |
+| Eventos candidatos | 7 (2 con traza) | **44 (6 con traza)** |
+| Tasa | 6.8 / h | **7.6 / h** |
+| IC 95 % exacto (Garwood) | 2.7 – 14.1 / h | **5.5 – 10.2 / h** |
+| Error estadístico relativo (1/√k) | ± 38 % | **± 15 %** |
+| Estado térmico | Normal | Normal todo el tiempo |
+
+![Trazas y destellos más grandes de la noche](docs/resultados_noche_2026-12-10.png)
+
+**Análisis estadístico** (calculado con NumPy y SciPy a partir de `frames.csv` y `events.csv`):
+
+| Prueba | Fórmula | Resultado | Conclusión |
+|---|---|---|---|
+| Tasa | λ = k / T = 44 / 347.6 min | 0.127 / min = **7.6 / h** | — |
+| Dispersión (intervalos de 5 min) | D = Σ(xᵢ − x̄)² / x̄ ~ χ²(n−1) | s²/x̄ = 1.11 · D = 75.2 · gl = 68 · **p = 0.51** | Compatible con Poisson |
+| Bondad de ajuste χ² (5 min) | χ² = Σ(Oᵢ − Eᵢ)² / Eᵢ | O = 36 / 26 / 7 frente a E = 36.5 / 23.3 / 9.3 · χ² = 0.89 · gl = 1 · **p = 0.35** | Compatible con Poisson |
+| Conteos por hora | — | 3, 10, 9, 9, 8 · s²/x̄ = 0.99 · p = 0.83 | Tasa estable durante la noche |
+| Homogeneidad entre sesiones | χ² = Σ(kᵢ − λ̂Tᵢ)² / (λ̂Tᵢ) | χ² = 0.07 · gl = 1 · **p = 0.79** | **Las dos noches dan la misma tasa** |
+| Tasa combinada (51 eventos, 6.8 h) | IC de Garwood | **7.5 / h**, IC 95 %: 5.6 – 9.8 | — |
+| Proyección | P(X ≥ 5) = 1 − Σᵢ₌₀⁴ e^(−μ) μⁱ / i!, μ = 7.6 | **87.5 %** | Probabilidad de ver 5 o más en la próxima hora |
+
+**El ruido térmico no explica los eventos:** la luminancia media del fondo apenas pasó de 0.208 a
+0.215 / 255 en seis horas y σ de 0.498 a 0.512, mientras la tasa se mantuvo constante.
+
+**Observaciones honestas:**
+- En dos frames aparecieron **dos candidatos a la vez**: los #9 y #10, a unos 13 px, y los #31 y #32,
+  a unos 39 px. Pueden ser una misma partícula dividida en dos grupos, una pequeña lluvia o una
+  coincidencia.
+- La traza #10 (61 px, alargamiento 6.0) es el candidato más claro de la noche.
+- Algunos destellos alargados (por ejemplo, el #28) quedan como "puntuales" porque su alargamiento
+  no supera el límite de traza: el clasificador es conservador a propósito.
+- Que los datos sigan una distribución de Poisson y tengan una tasa estable es **lo esperado para los
+  rayos cósmicos**, pero no demuestra que sean muones: la radiactividad natural (radón, potasio-40)
+  también produce eventos al azar. El siguiente paso es comparar con blindaje.
+
 ## 📱 Pantallas
 
 | Pantalla | Función |
 |---|---|
-| **Dashboard** | Estado del dispositivo y del sensor, resumen de sesiones |
-| **Captura** | Configuración experimental, iniciar o detener sesión, telemetría en vivo, parámetros aplicados |
-| **Detección** | Eventos candidatos de cada sesión: recortes, posición, tamaño, pico, tipo (puntual / traza) y tasa por minuto. Al tocar un evento se ve el recorte ampliado píxel a píxel y el frame completo con el evento marcado, con zoom de hasta ×60 |
-| **Análisis** | Tasa con IC 95 %, ¿siguen una distribución de Poisson?, características de los candidatos, fondo del sensor, comparación entre sesiones |
+La interfaz está pensada para personas que no conocen los rayos cósmicos. El **modo científico**
+(en Ajustes) muestra además todos los datos técnicos.
+
+| Pantalla | Función |
+|---|---|
+| **Inicio** | Animación de una lluvia de partículas, números principales, el mejor evento, "¿Qué es un rayo cósmico?" en tarjetas, cómo funciona el experimento y las redes LAGO y CREDO |
+| **Observar** | Botón grande para empezar, duración rápida, vista en vivo del sensor, estado del envío a la Raspberry Pi y detalles técnicos plegados |
+| **Eventos** | Galería de candidatos con paleta de calor y filtros (trazas / destellos). Al tocar uno se ve ampliado píxel a píxel, con su explicación y el frame completo con zoom |
+| **Números** | Tasa por hora con IC 95 %, calculadora de proyecciones (Poisson), cada fórmula con los valores reales, pruebas de Poisson, fuentes de error y comparación entre sesiones |
 | **Historial** | Sesiones guardadas, detalle y exportación del CSV |
-| **Ajustes** | Umbral absoluto, k·σ, tamaño mínimo y limitaciones del método |
+| **Ajustes** | Modo sencillo / científico, envío a la Raspberry Pi, umbrales de detección y límites del método |
 
 ## 🗂️ Estructura del código
 
@@ -158,8 +210,11 @@ CosmoPix/
 │   │   ├── EventAnalysis/     Módulo 3: estadística de Poisson (IC, dispersión, χ²)
 │   │   └── AndcoreData/       Módulo 4: sesiones, grabador de frames, almacenamiento
 │   └── Features/              Pantallas (Dashboard, Captura, Historial, Ajustes…)
+├── raspberry/
+│   └── cosmopix_receiver.py   Receptor en la Pi: recibe las sesiones que envía la app por Wi-Fi
 └── docs/
     ├── ARQUITECTURA.md        Decisiones técnicas y limitaciones en detalle
+    ├── resultados_noche_2026-12-10.png  Trazas y destellos de la sesión de toda la noche
     └── anexos/                Material para los anexos del informe
 ```
 

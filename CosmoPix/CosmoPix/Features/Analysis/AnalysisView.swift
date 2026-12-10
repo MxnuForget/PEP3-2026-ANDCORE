@@ -16,7 +16,8 @@ import SwiftUI
 struct AnalysisView: View {
     @Environment(SessionStore.self) private var store
     @State private var selectedID: UUID?
-    @State private var binMinutes = 1.0
+    @State private var binMinutes = 5.0
+    @AppStorage(InterfaceMode.scientificKey) private var scientific = false
     @State private var analysis: SessionAnalysis?
     @State private var all: [SessionAnalysis] = []
 
@@ -28,28 +29,34 @@ struct AnalysisView: View {
                 VStack(spacing: 14) {
                     if sessions.isEmpty {
                         PendingModuleView(
-                            title: "Sin sesiones analizadas",
-                            systemImage: "chart.bar.xaxis",
-                            priority: "Análisis listo",
-                            detail: "Graba una sesión de dark frames con el detector activo para ver sus estadísticas."
+                            title: "Todavía no hay números",
+                            systemImage: "chart.bar.fill",
+                            priority: "La estadística está lista",
+                            detail: "Cuando termine una observación, aquí verás cuántos destellos llegan por hora y qué podemos predecir."
                         )
                     } else {
                         selector
                         if let analysis {
-                            RateSummaryPanel(analysis: analysis)
+                            FriendlySummaryPanel(analysis: analysis)
+                            PredictionPanel(analysis: analysis)
                             CountsOverTimePanel(analysis: analysis)
+                            FormulasPanel(analysis: analysis)
                             PoissonFitPanel(analysis: analysis)
-                            EventDistributionsPanel(candidates: analysis.candidates)
-                            BackgroundPanel(analysis: analysis)
+                            ErrorSourcesPanel(analysis: analysis)
+                            if scientific {
+                                RateSummaryPanel(analysis: analysis)
+                                EventDistributionsPanel(candidates: analysis.candidates)
+                                BackgroundPanel(analysis: analysis)
+                            }
                         }
                         if all.count > 1 { SessionComparisonPanel(analyses: all) }
-                        MethodNotesPanel()
+                        if scientific { MethodNotesPanel() }
                     }
                 }
                 .padding()
             }
             .instrumentScreen()
-            .navigationTitle("Análisis")
+            .navigationTitle("Números")
             .onAppear {
                 store.reload()
                 if selectedID == nil { selectedID = sessions.first?.id }
@@ -61,7 +68,7 @@ struct AnalysisView: View {
     }
 
     private var selector: some View {
-        Panel(title: "Sesión", systemImage: "folder") {
+        Panel(title: "Sesión", systemImage: "moon.stars.fill", tint: Theme.violet) {
             Picker("Sesión", selection: $selectedID) {
                 ForEach(sessions) { s in
                     Text(s.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + s.durationLabel)
@@ -131,7 +138,7 @@ private struct CountsOverTimePanel: View {
     let analysis: SessionAnalysis
 
     var body: some View {
-        Panel(title: "Candidatos por intervalo", systemImage: "chart.bar") {
+        Panel(title: "Destellos a lo largo del tiempo", systemImage: "chart.bar.fill", tint: Theme.cyan) {
             if analysis.bins.isEmpty {
                 Text("Ningún intervalo completo todavía.").foregroundStyle(Theme.secondaryText)
             } else {
@@ -151,7 +158,7 @@ private struct CountsOverTimePanel: View {
                         }
                 }
                 .chartXAxisLabel("minuto de la sesión")
-                .chartYAxisLabel("candidatos")
+                .chartYAxisLabel("destellos")
                 .chartYScale(domain: 0...max(1, analysis.binCounts.max() ?? 0))
                 .frame(height: 180)
                 Text("\(analysis.bins.count) intervalos completos de \(Self.label(analysis.binSeconds))" +
@@ -169,9 +176,10 @@ private struct CountsOverTimePanel: View {
 
 private struct PoissonFitPanel: View {
     let analysis: SessionAnalysis
+    @AppStorage(InterfaceMode.scientificKey) private var scientific = false
 
     var body: some View {
-        Panel(title: "¿Siguen una distribución de Poisson?", systemImage: "function") {
+        Panel(title: "¿Llegan al azar, como predice Poisson?", systemImage: "dice.fill", tint: Theme.magenta) {
             let dist = analysis.countDistribution
             if dist.isEmpty || analysis.rate.count == 0 {
                 Text("Hace falta al menos un candidato para estimar λ y comparar con Poisson.")
@@ -186,29 +194,32 @@ private struct PoissonFitPanel: View {
                             .symbolSize(60)
                     }
                 }
-                .chartForegroundStyleScale(["Observado": Theme.accent, "Poisson(λ̂)": Theme.warn])
+                .chartForegroundStyleScale(["Observado": Theme.cyan, "Poisson(λ̂)": Theme.amber])
                 .chartXAxisLabel("candidatos por intervalo (k)")
                 .chartYAxisLabel("nº de intervalos")
                 .frame(height: 180)
 
-                if let d = analysis.dispersion {
-                    MetricRow(label: "Media / varianza", value: String(format: "%.3f / %.3f", d.mean, d.variance))
-                    MetricRow(label: "Índice de dispersión s²/x̄", value: String(format: "%.2f", d.ratio))
-                    MetricRow(label: "D = Σ(x−x̄)²/x̄", value: String(format: "%.2f  (gl = %d)", d.statistic, d.degreesOfFreedom))
-                    MetricRow(label: "Valor p (bilateral)", value: Self.p(d.pValue),
-                              color: d.pValue < 0.05 ? Theme.warn : Theme.ok)
-                }
-                if let g = analysis.goodnessOfFit {
-                    MetricRow(label: "χ² de bondad de ajuste", value: String(format: "%.2f  (gl = %d)", g.statistic, g.degreesOfFreedom))
-                    MetricRow(label: "Valor p", value: Self.p(g.pValue), color: g.pValue < 0.05 ? Theme.warn : Theme.ok)
-                } else {
-                    Text("χ² de bondad de ajuste: no aplicable (se necesitan al menos 3 clases con frecuencia esperada ≥ 5; hacen falta más intervalos o más eventos).")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondaryText)
+                if scientific {
+                    if let d = analysis.dispersion {
+                        MetricRow(label: "Media / varianza", value: String(format: "%.3f / %.3f", d.mean, d.variance))
+                        MetricRow(label: "Índice de dispersión s²/x̄", value: String(format: "%.2f", d.ratio))
+                        MetricRow(label: "D = Σ(x−x̄)²/x̄", value: String(format: "%.2f  (gl = %d)", d.statistic, d.degreesOfFreedom))
+                        MetricRow(label: "Valor p (bilateral)", value: Self.p(d.pValue),
+                                  color: d.pValue < 0.05 ? Theme.warn : Theme.ok)
+                    }
+                    if let g = analysis.goodnessOfFit {
+                        MetricRow(label: "χ² de bondad de ajuste", value: String(format: "%.2f  (gl = %d)", g.statistic, g.degreesOfFreedom))
+                        MetricRow(label: "Valor p", value: Self.p(g.pValue), color: g.pValue < 0.05 ? Theme.warn : Theme.ok)
+                    } else {
+                        Text("χ² de bondad de ajuste: no aplicable (se necesitan al menos 3 clases con frecuencia esperada ≥ 5; hacen falta más intervalos o más eventos).")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondaryText)
+                    }
                 }
                 Text(verdict)
                     .font(.footnote)
                     .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -219,7 +230,7 @@ private struct PoissonFitPanel: View {
         if d.pValue < 0.05 { rejected.append(d.ratio > 1 ? "el índice de dispersión (sobredispersión)" : "el índice de dispersión (subdispersión)") }
         if let g = analysis.goodnessOfFit, g.pValue < 0.05 { rejected.append("la prueba χ² de bondad de ajuste") }
         if rejected.isEmpty {
-            return "Ambas pruebas son compatibles con un proceso de Poisson (eventos independientes con tasa constante), como se espera de los rayos cósmicos. Esto no prueba que sean muones."
+            return "Sí: las barras (lo observado) se parecen a los puntos (lo que predice Poisson). Los destellos llegan al azar y de forma independiente, como se espera de los rayos cósmicos. Ojo: esto no prueba que sean muones, porque el ruido también llega al azar."
         }
         return "Con α = 0.05, " + rejected.joined(separator: " y ") + " rechaza el modelo de Poisson. Puede deberse a ráfagas de ruido, a cambios de temperatura o simplemente al azar (con α = 0.05, 1 de cada 20 sesiones Poisson se rechaza). Conviene repetir con una sesión más larga."
     }

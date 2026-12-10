@@ -14,33 +14,153 @@ import SwiftUI
 struct DetectionView: View {
     @Environment(SessionStore.self) private var store
     @Environment(CaptureController.self) private var capture
+    @AppStorage(InterfaceMode.scientificKey) private var scientific = false
+    @State private var gallery: [GalleryItem] = []
+    @State private var filter: Filter = .all
+
+    enum Filter: String, CaseIterable {
+        case all = "Todos", tracks = "Trazas", points = "Destellos"
+    }
 
     private var analyzedSessions: [ExperimentSession] {
         store.sessions.filter { $0.detection != nil }
     }
 
+    private var visible: [GalleryItem] {
+        switch filter {
+        case .all: gallery
+        case .tracks: gallery.filter { $0.event.kind == .track }
+        case .points: gallery.filter { $0.event.kind == .point }
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            Group {
-                if analyzedSessions.isEmpty {
-                    PendingModuleView(
-                        title: "Sin sesiones analizadas",
-                        systemImage: "sparkles",
-                        priority: capture.isRunning ? "Sesión en curso: \(capture.candidates) candidato(s)" : "Detector listo",
-                        detail: "Graba una sesión de dark frames en Captura. Al terminar, sus eventos candidatos aparecerán aquí."
-                    )
-                } else {
-                    List(analyzedSessions) { session in
-                        NavigationLink(value: session) { SessionDetectionRow(session: session) }
-                            .listRowBackground(Theme.panel)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if gallery.isEmpty {
+                        PendingModuleView(
+                            title: "Todavía no hay destellos",
+                            systemImage: "sparkles",
+                            priority: capture.isRunning ? "Observando: \(capture.candidates) destello(s) hasta ahora" : "El detector está listo",
+                            detail: "Empieza una observación en la pestaña Observar. Cada destello que encuentre aparecerá aquí."
+                        )
+                    } else {
+                        intro
+                        Picker("Filtro", selection: $filter) {
+                            ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], spacing: 12) {
+                            ForEach(visible) { item in
+                                NavigationLink {
+                                    EventDetailView(event: item.event, directory: item.directory)
+                                } label: {
+                                    GalleryCell(item: item)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
-                    .scrollContentBackground(.hidden)
+
+                    if !analyzedSessions.isEmpty {
+                        Text("Por sesión")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .padding(.top, 8)
+                        ForEach(analyzedSessions) { session in
+                            NavigationLink(value: session) { SessionDetectionRow(session: session) }
+                                .buttonStyle(.plain)
+                        }
+                    }
                 }
+                .padding()
             }
             .instrumentScreen()
-            .navigationTitle("Detección")
+            .navigationTitle("Eventos")
             .navigationDestination(for: ExperimentSession.self) { SessionEventsView(session: $0) }
             .onAppear { store.reload() }
+            .task(id: store.totalCandidates) { gallery = await GalleryItem.load(analyzedSessions) }
+        }
+    }
+
+    private var intro: some View {
+        HStack(spacing: 10) {
+            legend(.track)
+            legend(.point)
+        }
+    }
+
+    private func legend(_ kind: CandidateEvent.Kind) -> some View {
+        let count = gallery.filter { $0.event.kind == kind }.count
+        return HStack(spacing: 10) {
+            IconBadge(systemImage: kind.icon, tint: kind.tint, size: 36)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(count)").font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(.white)
+                Text(kind == .track ? "con traza" : "destellos").font(.caption).foregroundStyle(Theme.secondaryText)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .cardBackground(tint: kind.tint, radius: 16)
+    }
+}
+
+/// Un evento de la galería con la carpeta de su sesión.
+struct GalleryItem: Identifiable, Sendable {
+    let event: CandidateEvent
+    let directory: URL
+    let date: Date
+    var id: String { directory.lastPathComponent + "#\(event.id)" }
+
+    static func load(_ sessions: [ExperimentSession]) async -> [GalleryItem] {
+        await Task.detached(priority: .utility) {
+            sessions.flatMap { session in
+                let dir = SessionStore.directory(for: session)
+                return EventStore.read(from: dir)
+                    .filter { $0.kind != .hotPixel }
+                    .map { GalleryItem(event: $0, directory: dir, date: session.startDate.addingTimeInterval($0.t)) }
+            }
+            .sorted { $0.date > $1.date }
+        }.value
+    }
+}
+
+private struct GalleryCell: View {
+    let item: GalleryItem
+    @State private var image: CGImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Group {
+                if let image {
+                    Image(decorative: image, scale: 1).interpolation(.none).resizable()
+                } else {
+                    Color.black
+                }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: item.event.kind.icon)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(5)
+                    .background(item.event.kind.tint, in: Circle())
+                    .padding(5)
+            }
+            Text(item.event.kind.shortName)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(item.event.kind.tint)
+            Text(item.date.formatted(.dateTime.day().month().hour().minute()))
+                .font(.caption2)
+                .foregroundStyle(Theme.secondaryText)
+        }
+        .padding(8)
+        .cardBackground(tint: item.event.kind.tint, radius: 16)
+        .task {
+            let url = item.directory.appending(path: item.event.cropFile)
+            image = await Task.detached(priority: .utility) { EventImages.heat(url) }.value
         }
     }
 }
@@ -49,16 +169,23 @@ private struct SessionDetectionRow: View {
     let session: ExperimentSession
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(session.startDate.formatted(date: .abbreviated, time: .shortened))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-            if let d = session.detection {
-                Text("\(d.candidateCount) candidatos · \(d.trackCount) con traza · \(String(format: "%.2f", d.ratePerMinute))/min")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(d.candidateCount > 0 ? Theme.accent : Theme.secondaryText)
+        HStack(spacing: 12) {
+            IconBadge(systemImage: "moon.stars.fill", tint: Theme.violet, size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(session.startDate.formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                if let d = session.detection {
+                    Text("\(d.candidateCount) destellos · \(d.trackCount) con traza · \(session.durationLabel)")
+                        .font(.caption)
+                        .foregroundStyle(d.candidateCount > 0 ? Theme.cyan : Theme.secondaryText)
+                }
             }
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(Theme.secondaryText)
         }
+        .padding(12)
+        .cardBackground(tint: Theme.violet, radius: 16)
     }
 }
 
@@ -147,7 +274,7 @@ private struct EventRow: View {
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.15)))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("#\(event.id) · \(event.kind.label)")
+                Text("#\(event.id) · \(event.kind.friendlyName)")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(event.kind == .hotPixel ? Theme.secondaryText : .white)
                 Text("t = \(String(format: "%.1f", event.t)) s · frame \(event.frameIndex)")
@@ -159,7 +286,7 @@ private struct EventRow: View {
         }
         .task {
             let url = directory.appending(path: event.cropFile)
-            image = await Task.detached(priority: .utility) { EventImages.stretched(url) }.value
+            image = await Task.detached(priority: .utility) { EventImages.heat(url) }.value
         }
     }
 }

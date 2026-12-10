@@ -19,11 +19,11 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            Tab("Dashboard", systemImage: "gauge.with.dots.needle.33percent") { DashboardView() }
-            Tab("Captura", systemImage: "camera.aperture") { CaptureView() }
-            Tab("Detección", systemImage: "sparkles") { DetectionView() }
-            Tab("Análisis", systemImage: "chart.bar.xaxis") { AnalysisView() }
-            Tab("Historial", systemImage: "clock.arrow.circlepath") { HistoryView() }
+            Tab("Inicio", systemImage: "sparkles") { DashboardView() }
+            Tab("Observar", systemImage: "dot.radiowaves.left.and.right") { CaptureView() }
+            Tab("Eventos", systemImage: "bolt.fill") { DetectionView() }
+            Tab("Números", systemImage: "chart.bar.fill") { AnalysisView() }
+            Tab("Historial", systemImage: "clock.fill") { HistoryView() }
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
@@ -44,4 +44,5 @@ struct ContentView: View {
         .environment(DeviceMonitor())
         .environment(CaptureController())
         .environment(SessionStore())
+        .environment(PiUploader())
 }
