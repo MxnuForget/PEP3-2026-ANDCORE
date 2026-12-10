@@ -21,52 +21,48 @@ struct EventDetailView: View {
     @State private var frameMissing = false
     @State private var fullScreen: FullScreenImage?
 
+    @AppStorage(InterfaceMode.scientificKey) private var scientific = false
+
     var body: some View {
-        List {
-            Section {
-                imageButton(crop, title: "Recorte de 48 × 48 px", marker: nil) {
-                    ZStack { Color.black; ProgressView() }
-                }
-                .aspectRatio(1, contentMode: .fit)
-            } header: {
-                Text("Recorte (contraste estirado)")
-            } footer: {
-                Text("Toca la imagen para verla a pantalla completa. Pellizca para ampliar; toca dos veces para volver.")
-            }
-            .listRowBackground(Theme.panel)
+        ScrollView {
+            VStack(spacing: 16) {
+                hero
 
-            Section {
-                if frameMissing {
-                    Text("El frame completo no se guardó en esta sesión.")
-                        .foregroundStyle(Theme.secondaryText)
-                } else {
-                    imageButton(frame, title: "Frame \(event.frameIndex)", marker: markerPosition) {
-                        ZStack { Color.black; ProgressView() }
+                FunFact(text: event.kind.friendlyExplanation, systemImage: "questionmark.bubble.fill", tint: event.kind.tint)
+
+                Panel(title: "Dónde ocurrió en el sensor", systemImage: "viewfinder", tint: Theme.violet) {
+                    if frameMissing {
+                        Text("El frame completo no se guardó en esta sesión.")
+                            .foregroundStyle(Theme.secondaryText)
+                    } else {
+                        imageButton(frame, title: "Frame \(event.frameIndex)", marker: markerPosition) {
+                            ZStack { Color.black; ProgressView() }
+                        }
+                        .aspectRatio(4 / 3, contentMode: .fit)
                     }
-                    .aspectRatio(4 / 3, contentMode: .fit)
+                    Text("Esta es la imagen completa del sensor tapado. El círculo marca el destello. Tócala para ampliarla.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondaryText)
                 }
-            } header: {
-                Text("Frame completo (brillo realzado ×8)")
-            } footer: {
-                Text("El círculo marca dónde ocurrió el evento dentro del sensor.")
-            }
-            .listRowBackground(Theme.panel)
 
-            Section("Datos") {
-                MetricRow(label: "Tipo", value: event.kind.label,
-                          color: event.kind == .hotPixel ? Theme.secondaryText : Theme.accent)
-                MetricRow(label: "Tiempo", value: String(format: "%.1f s", event.t))
-                MetricRow(label: "Frame", value: "\(event.frameIndex)")
-                MetricRow(label: "Posición (x, y)", value: "(\(Int(event.x)), \(Int(event.y)))")
-                MetricRow(label: "Píxeles", value: "\(event.pixelCount)")
-                MetricRow(label: "Tamaño", value: "\(event.width) × \(event.height) px")
-                MetricRow(label: "Pico", value: "\(event.peak) / 255")
-                MetricRow(label: "Integral", value: String(format: "%.0f", event.integral))
-                MetricRow(label: "Alargamiento", value: String(format: "%.2f", event.elongation))
+                Panel(title: "Datos del evento", systemImage: "list.bullet.rectangle", tint: Theme.cyan) {
+                    MetricRow(label: "Momento", value: Self.timeLabel(event.t))
+                    MetricRow(label: "Píxeles encendidos", value: "\(event.pixelCount)")
+                    MetricRow(label: "Brillo máximo", value: "\(event.peak) de 255")
+                    MetricRow(label: "Forma", value: event.elongation >= 2 ? "Alargada (\(String(format: "%.1f", event.elongation))×)" : "Redonda")
+                    if scientific {
+                        Divider().overlay(.white.opacity(0.1))
+                        MetricRow(label: "Tipo", value: event.kind.label)
+                        MetricRow(label: "Frame", value: "\(event.frameIndex)")
+                        MetricRow(label: "Posición (x, y)", value: "(\(Int(event.x)), \(Int(event.y)))")
+                        MetricRow(label: "Tamaño", value: "\(event.width) × \(event.height) px")
+                        MetricRow(label: "Integral", value: String(format: "%.0f", event.integral))
+                        MetricRow(label: "Alargamiento √(λ₁/λ₂)", value: String(format: "%.2f", event.elongation))
+                    }
+                }
             }
-            .listRowBackground(Theme.panel)
+            .padding()
         }
-        .scrollContentBackground(.hidden)
         .instrumentScreen()
         .navigationTitle("Evento #\(event.id)")
         .navigationBarTitleDisplayMode(.inline)
@@ -82,7 +78,7 @@ struct EventDetailView: View {
         .task {
             let cropURL = directory.appending(path: event.cropFile)
             let frameURL = directory.appending(path: event.frameFile)
-            crop = await Task.detached(priority: .userInitiated) { EventImages.stretched(cropURL) }.value
+            crop = await Task.detached(priority: .userInitiated) { EventImages.heat(cropURL) }.value
             guard !event.frameFile.isEmpty, FileManager.default.fileExists(atPath: frameURL.path()) else {
                 frameMissing = true
                 return
@@ -90,6 +86,34 @@ struct EventDetailView: View {
             frame = await Task.detached(priority: .userInitiated) { EventImages.brightened(frameURL, gain: 8) }.value
             if frame == nil { frameMissing = true }
         }
+    }
+
+    private var hero: some View {
+        VStack(spacing: 14) {
+            imageButton(crop, title: "Recorte de 48 × 48 px", marker: nil) {
+                ZStack { Color.black; ProgressView() }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: 300)
+            .shadow(color: event.kind.tint.opacity(0.6), radius: 24)
+
+            Label(event.kind.friendlyName, systemImage: event.kind.icon)
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Theme.gradient(event.kind.tint), in: Capsule())
+            Text("Cada cuadrito es un píxel del sensor, ampliado. Los colores muestran el brillo: amarillo es lo más brillante.")
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.top, 8)
+    }
+
+    static func timeLabel(_ t: Double) -> String {
+        let s = Int(t)
+        return s >= 3600 ? "\(s / 3600) h \(s % 3600 / 60) min \(s % 60) s" : "\(s / 60) min \(s % 60) s"
     }
 
     /// Posición del evento en coordenadas normalizadas (0…1) del frame.
@@ -249,7 +273,7 @@ private struct ZoomableImageScreen: View {
 
     /// Tamaño aproximado de la imagen ajustada al ancho de la pantalla.
     private var fittedSize: CGSize {
-        let width = UIScreen.main.bounds.width
+        let width = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.width ?? 400
         return CGSize(width: width, height: width * CGFloat(item.image.height) / CGFloat(item.image.width))
     }
 
@@ -289,16 +313,54 @@ nonisolated enum EventImages {
 
     /// Recorte con el contraste estirado (mín→0, máx→255) solo para verlo.
     static func stretched(_ url: URL) -> CGImage? {
-        guard var (pixels, w, h) = grayPixels(url) else { return nil }
+        guard let gray = grayPixels(url) else { return nil }
+        var pixels = gray.pixels
+        let (w, h) = (gray.width, gray.height)
         guard let lo = pixels.min(), let hi = pixels.max(), hi > lo else { return makeImage(pixels, w, h) }
         let scale = 255 / Double(hi - lo)
         for i in pixels.indices { pixels[i] = UInt8(min(255, Double(pixels[i] - lo) * scale)) }
         return makeImage(pixels, w, h)
     }
 
+    /// Recorte estirado y pintado con una paleta de calor (negro → violeta → magenta → naranja → amarillo).
+    /// Solo cambia cómo se ve: el valor de cada píxel sigue siendo el mismo.
+    static func heat(_ url: URL) -> CGImage? {
+        guard let (pixels, w, h) = grayPixels(url) else { return nil }
+        let lo = pixels.min() ?? 0, hi = pixels.max() ?? 255
+        let range = Double(max(1, Int(hi) - Int(lo)))
+        let lut = heatLUT
+        var rgba = [UInt8](repeating: 255, count: w * h * 4)
+        for i in pixels.indices {
+            let v = Int((Double(Int(pixels[i]) - Int(lo)) / range * 255).rounded())
+            let c = lut[min(255, max(0, v))]
+            rgba[i * 4] = c.0; rgba[i * 4 + 1] = c.1; rgba[i * 4 + 2] = c.2
+        }
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData) else { return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+                       space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    private static let heatLUT: [(UInt8, UInt8, UInt8)] = {
+        let stops: [(Double, Double, Double, Double)] = [
+            (0.00, 0, 0, 0), (0.25, 50, 12, 110), (0.50, 190, 30, 160),
+            (0.75, 255, 125, 20), (1.00, 255, 245, 180),
+        ]
+        return (0...255).map { i in
+            let t = Double(i) / 255
+            let j = min(stops.count - 2, stops.lastIndex { $0.0 <= t } ?? 0)
+            let a = stops[j], b = stops[j + 1]
+            let f = (t - a.0) / (b.0 - a.0)
+            return (UInt8(a.1 + (b.1 - a.1) * f), UInt8(a.2 + (b.2 - a.2) * f), UInt8(a.3 + (b.3 - a.3) * f))
+        }
+    }()
+
     /// Frame completo con el brillo multiplicado (el fondo de un dark frame es casi 0).
     static func brightened(_ url: URL, gain: Int) -> CGImage? {
-        guard var (pixels, w, h) = grayPixels(url) else { return nil }
+        guard let gray = grayPixels(url) else { return nil }
+        var pixels = gray.pixels
+        let (w, h) = (gray.width, gray.height)
         pixels.withUnsafeMutableBufferPointer { buf in
             for i in buf.indices { buf[i] = UInt8(min(255, Int(buf[i]) * gain)) }
         }

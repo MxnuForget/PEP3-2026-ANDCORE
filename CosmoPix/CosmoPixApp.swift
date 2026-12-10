@@ -14,6 +14,7 @@ struct CosmoPixApp: App {
     @State private var device = DeviceMonitor()
     @State private var capture = CaptureController()
     @State private var store = SessionStore()
+    @State private var uploader = PiUploader()
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +23,7 @@ struct CosmoPixApp: App {
                 .environment(device)
                 .environment(capture)
                 .environment(store)
+                .environment(uploader)
         }
     }
 }

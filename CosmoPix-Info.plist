@@ -5,5 +5,13 @@
 	<!-- Hace visible Documents/Sessions en la app Archivos y en Finder para exportar los datos. -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<!-- Envío de sesiones a la Raspberry Pi por HTTP dentro de la red local. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>CosmoPix envía los datos de cada sesión a la Raspberry Pi del proyecto ANDCORE por tu red Wi-Fi.</string>
 </dict>
 </plist>
