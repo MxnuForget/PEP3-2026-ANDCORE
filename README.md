@@ -28,7 +28,7 @@ Hasta el momento se trabajó en la preparación inicial del equipo:
 | Herramientas | Se instalaron o comprobaron Git 2.47.3, `python3-venv`, `python3-pip` y `python3-dev`. |
 | Organización | Se creó la estructura inicial de carpetas para separar las distintas partes del proyecto. |
 | Cámara | Seguimos buscando una cámara compatible con la Raspberry Pi 4. Como alternativa se usa la cámara del iPhone mediante la app CosmoPix. |
-| App móvil CosmoPix | App iOS completa e instalada en el iPhone 15 Pro Max: captura *dark frames*, detecta eventos candidatos y calcula la estadística. Primera sesión larga (1 h): **7 eventos candidatos, 2 con traza**. |
+| App móvil CosmoPix | App iOS completa e instalada en el iPhone 15 Pro Max: captura *dark frames*, detecta eventos candidatos y calcula la estadística. Sesión de toda la noche (5 h 48 min): **44 eventos candidatos, 6 con traza**, compatibles con Poisson. |
 | Programación | Código Python de la estación terminado y funcionando en la Raspberry Pi con datos reales: importación de sesiones, verificación con OpenCV, estadística, índice Kp y dashboard web. |
 | Sensor ambiental | BME280 comprado; falta soldarle los pines para conectarlo. El código ya está listo. |
 
@@ -58,6 +58,9 @@ Un píxel brillante no siempre es una partícula: también puede ser ruido térm
 | 3. Detección de eventos candidatos | ✅ Completa y verificada (eventos sintéticos + sesión real en el iPhone) |
 | 4. Estadísticas e historial | ✅ Completa (Poisson, IC exacto, pruebas χ², verificadas contra SciPy) |
 | 5. Pruebas reales en el iPhone 15 Pro Max | ✅ Sesión de 1 hora con 7 eventos candidatos, verificados 7/7 con OpenCV |
+| 6. Sesión de toda la noche | ✅ 5 h 48 min, 44 eventos candidatos (6 con traza), 7.6 por hora |
+| 7. Interfaz para el público | ✅ Rediseño visual con explicación de los rayos cósmicos, fórmulas con valores reales y modo científico |
+| 8. Envío automático a la Raspberry Pi | 🟡 Programado (app + `CosmoPix/raspberry/cosmopix_receiver.py`); falta probarlo en la Pi |
 
 ### Herramientas
 iPhone 15 Pro Max · MacBook Pro · Xcode 26.6 · Swift · SwiftUI · AVFoundation · Accelerate · Core Image · Git y GitHub
@@ -82,6 +85,22 @@ sensor o del procesador de imagen. Con más horas de datos se podrá aplicar la 
 de ajuste y estimar la tasa con más precisión. Detalle en el
 [README de CosmoPix](CosmoPix/README.md#-resultados-de-la-primera-sesión-larga-3-de-diciembre-de-2026)
 y en el [README de la Raspberry Pi](RaspberryPi/README.md#resultados-con-datos-reales-3-de-diciembre-de-2026).
+
+## 🌙 Sesión de toda la noche (10 de diciembre de 2026)
+
+| Resultado | Valor |
+|---|---|
+| Duración | **5 h 48 min** (41 711 frames, ninguno descartado), estado térmico Normal todo el tiempo |
+| Eventos candidatos | **44**: 38 puntuales y **6 con traza** |
+| Tasa | **7.6 por hora**, IC 95 % exacto: 5.5 – 10.2 (error estadístico ± 15 %) |
+| ¿Siguen una distribución de Poisson? | Dispersión p = 0.51 · **χ² de bondad de ajuste p = 0.35** → sí, son compatibles |
+| ¿Se repite el resultado? | Comparada con la sesión del 3 de diciembre: χ² = 0.07, **p = 0.79** → la misma tasa |
+| Tasa combinada | 51 eventos en 6.8 h = **7.5 por hora** (IC 95 %: 5.6 – 9.8) |
+| Predicción | P(al menos 5 eventos en la próxima hora) = **87.5 %** |
+
+![Trazas y destellos de la noche](CosmoPix/docs/resultados_noche_2026-12-10.png)
+
+Detalle de cada fórmula en el [README de CosmoPix](CosmoPix/README.md#-resultados-de-la-sesión-de-toda-la-noche-10-de-diciembre-de-2026).
 
 Los datos que genera la app (CSV y PNG) se copian a la Raspberry Pi y se analizan con Python y OpenCV: ver [RaspberryPi/](RaspberryPi/README.md).
 
@@ -180,7 +199,8 @@ Estas imágenes corresponden al proceso realizado y sirven como respaldo del ava
 
 | Parte | Estado |
 |---|---|
-| CosmoPix: captura, detección, estadística y detalle de eventos con zoom | ✅ Verificada en el iPhone 15 Pro Max con la sesión de 1 hora |
+| CosmoPix: captura, detección, estadística y detalle de eventos con zoom | ✅ Verificada en el iPhone 15 Pro Max con la sesión de 1 hora y la de toda la noche |
+| CosmoPix: envío automático de sesiones a la Raspberry Pi por Wi-Fi | 🟡 Programado y probado en la Mac; falta la prueba en la Pi |
 | Python: importar sesiones reales de CosmoPix | ✅ Funcionando en la Raspberry Pi con la sesión de 1 hora |
 | Python: verificación con OpenCV sobre los PNG reales | ✅ 7/7 eventos reales coinciden con la app (y 6/6 inyectados) |
 | Python: índice Kp, estadística y dashboard | ✅ Funcionando en la Raspberry Pi con datos reales |
