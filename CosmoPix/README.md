@@ -184,6 +184,22 @@ o puntos muy débiles; quedan por revisar uno por uno.
   rayos cósmicos**, pero no demuestra que sean muones: la radiactividad natural (radón, potasio-40)
   también produce eventos al azar. El siguiente paso es comparar con blindaje.
 
+## ☀️ Sesión de la mañana (10 de diciembre de 2026)
+
+Sesión `2026-12-10_10-13-01`, capturada mientras la app enviaba los datos **en vivo por Wi-Fi** a la
+Raspberry Pi. Números calculados en la Raspberry Pi al importarla (solo intervalos completos de 5 min):
+
+| Dato | Valor |
+|---|---|
+| Exposición (17 intervalos completos de 5 min) | **1.42 h** |
+| Eventos candidatos | **9** |
+| Tasa | **6.3 / h**, IC 95 % exacto: 2.9 – 12.0 / h (error ± 33 %) |
+| Homogeneidad con la noche (44 en 5.79 h) | χ² = 0.25 · gl = 1 · **p = 0.62** → la misma tasa |
+| Verificación con OpenCV en la Raspberry Pi | 1 050 PNG revisados · **9 de 9 eventos confirmados** (2 manchas extra solo de OpenCV) |
+
+**Las tres sesiones juntas** (3 dic, noche y mañana del 10 dic): **60 eventos en 8.24 h = 7.3 / h**
+(IC 95 %: 5.6 – 9.4 / h) · homogeneidad entre las tres: χ² = 0.28 · gl = 2 · **p = 0.87**.
+
 ## 📱 Pantallas
 
 | Pantalla | Función |
