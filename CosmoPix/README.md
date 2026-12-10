@@ -64,7 +64,7 @@ Sin dependencias externas: todo se hace con frameworks de Apple.
 | **5. Pruebas reales** | ✅ Completa | Sesión real de **1 hora** en el iPhone 15 Pro Max: 7 eventos candidatos (2 con traza), verificados 7/7 con OpenCV en la Raspberry Pi. Ver resultados abajo. |
 | **6. Sesión de toda la noche** | ✅ Completa | **5 h 48 min**, 41 711 frames, **44 candidatos (6 con traza)**, 7.6 / h. La χ² de bondad de ajuste ya se puede aplicar y es compatible con Poisson; la tasa coincide con la de la primera sesión. |
 | **7. Interfaz para el público** | ✅ Completa | Rediseño con colores vivos, explicación de los rayos cósmicos, galería de eventos, fórmulas con los valores reales, calculadora de proyecciones, fuentes de error y modo sencillo / científico. |
-| **8. Envío a la Raspberry Pi** | 🟡 Programado | La app envía cada sesión por Wi-Fi a `raspberry/cosmopix_receiver.py`, incluso durante la captura. Falta la prueba en la Pi real. |
+| **8. Envío a la Raspberry Pi** | ✅ Probado en la Pi real | La app envía cada sesión por Wi-Fi a `raspberry/cosmopix_receiver.py`, incluso durante la captura. La sesión de toda la noche (4 255 PNG, 9.5 GB) llegó completa a la Raspberry Pi. |
 
 ### Lo que ya se verificó
 - La app compila sin errores ni warnings, tanto para el simulador como para el iPhone.
@@ -166,6 +166,12 @@ cargador, en Cochabamba (≈ 2 560 m s. n. m.), de 03:10 a 08:58 (hora de Bolivi
 
 **El ruido térmico no explica los eventos:** la luminancia media del fondo apenas pasó de 0.208 a
 0.215 / 255 en seis horas y σ de 0.498 a 0.512, mientras la tasa se mantuvo constante.
+
+**Verificación independiente en la Raspberry Pi:** la sesión llegó por Wi-Fi y los 4 209 frames PNG
+guardados se procesaron con OpenCV (fotograma oscuro de referencia + umbral + contornos). Resultado:
+**44 de 44 eventos de la app confirmados** (a menos de 10 px), ninguno visto solo por la app. OpenCV
+encontró además 6 manchas extra: la mayoría son fragmentos de 1 a 3 px pegados a un evento ya contado
+o puntos muy débiles; quedan por revisar uno por uno.
 
 **Observaciones honestas:**
 - En dos frames aparecieron **dos candidatos a la vez**: los #9 y #10, a unos 13 px, y los #31 y #32,
