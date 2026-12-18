@@ -16,7 +16,7 @@ En una de las capturas se observa Raspberry Pi Imager v2.0.12 realizando la veri
 
 Se realizaron comprobaciones desde la Mac para localizar la Raspberry Pi dentro de la red local. En las primeras pruebas, el nombre raspberrypi.local no se resolvió, por lo que se continuó revisando los dispositivos de la red.
 
-En la terminal de la Raspberry Pi se ejecutó el comando hostname -I. La captura muestra como dirección local 192.168.20.17.
+En la terminal de la Raspberry Pi se ejecutó el comando hostname -I, que muestra su dirección en la red local. En la captura publicada esa dirección aparece pixelada por privacidad.
 
 También se trabajó con SSH para acceder a la Raspberry Pi de forma remota desde la Mac. Este acceso permite administrar el equipo desde la terminal sin depender de tener monitor y teclado conectados todo el tiempo.
 

@@ -74,7 +74,7 @@ Coinciden: 7 · solo la app: 0 · solo OpenCV: 0
 Dos detectores independientes, el de la app (Swift) y el de OpenCV (Python), encontraron
 exactamente los mismos 7 eventos.
 
-**Dashboard** en la red local: `http://192.168.20.17:8501`, probado con estos datos.
+**Dashboard** en la red local: `http://<ip-de-la-raspberry>:8501`, probado con estos datos.
 
 **BME280:** el módulo llegó con los pines sin soldar. El código del sensor está listo y probado con
 lecturas simuladas; la prueba con el sensor físico queda para cuando esté soldado.
