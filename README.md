@@ -10,9 +10,10 @@
 ![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi%204-Python%203.13-c51a4a?logo=raspberrypi&logoColor=white)
 ![OpenCV](https://img.shields.io/badge/OpenCV-verified%2044%2F44-5c3ee8?logo=opencv&logoColor=white)
 ![Statistics](https://img.shields.io/badge/statistics-Poisson%20%C2%B7%20%CF%87%C2%B2-2a9d62)
+![Release](https://img.shields.io/badge/release-v1.0.0-6a4fd8)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[Overview](#-overview) · [How it works](#-how-it-works) · [Results](#-results) · [Statistics](#-statistical-analysis) · [Architecture](#-system-architecture) · [Team](#-team)
+[Overview](#-overview) · [How it works](#-how-it-works) · [Results](#-results) · [Statistics](#-statistical-analysis) · [Documentation](#-documentation) · [Data](#-open-data) · [Team](#-team)
 
 </div>
 
@@ -92,7 +93,7 @@ Particle arrivals are rare, independent and happen at a constant average rate, w
 | Dispersion | D = (n − 1)·s²/m, 68 df | D = 75.2, **p = 0.51**: variance ≈ mean |
 | Reproducibility | Homogeneity test across sessions | χ² = 0.068, **p = 0.79**: same rate |
 
-**Conclusion:** the flashes arrive at random and at a steady rate, exactly what is expected from cosmic-ray muons. Every formula, with its real values, is documented in the [CosmoPix README](CosmoPix/README.md#-resultados-de-la-sesión-de-toda-la-noche-10-de-diciembre-de-2026), and the app's statistics were validated against SciPy.
+**Conclusion:** the flashes arrive at random and at a steady rate, exactly what is expected from cosmic-ray muons. The full analysis, with data, tests, assumptions and limitations, is in the **[Statistical validation report](docs/VALIDACION_ESTADISTICA.md)**, and every number can be reproduced from the [open data](#-open-data) with one command.
 
 ### Sources of error
 
@@ -141,17 +142,50 @@ iPhone 15 Pro Max · CosmoPix                 Raspberry Pi 4 · Python
 PEP3-2026-ANDCORE/
 ├── CosmoPix/         iOS app (Xcode project, docs, defense presentation and script)
 ├── RaspberryPi/      Python station: verification, statistics, Kp index and dashboard
+├── datasets/         Real capture sessions and the reproducible validation script
+├── docs/             User manual, technical manual, statistical validation, setup notes, evidence
 ├── ANDCORE/          Project document, presentation and Gantt planning
-├── docs/             Raspberry Pi setup notes and photo evidence
 ├── LICENSE
 └── README.md
 ```
 
 ### Getting started
 
+- **Using SkyShower:** step-by-step instructions in the [User manual](docs/MANUAL_USUARIO.md).
 - **iOS app:** open `CosmoPix/CosmoPix.xcodeproj` in Xcode and run it on an iPhone. Full guide in the [CosmoPix README](CosmoPix/README.md) and its [architecture notes](CosmoPix/docs/ARQUITECTURA.md).
 - **Raspberry Pi station:** installation and usage in the [Raspberry Pi README](RaspberryPi/README.md).
 - **Hardware setup:** [Raspberry Pi configuration](docs/configuracion-raspberry-pi.md), [hardware progress](docs/avance-hardware.md) and [photo evidence](docs/evidencias/).
+
+---
+
+## 📖 Documentation
+
+The project documentation is written in Spanish, the language of the course. Each document is available in Markdown and as a PDF.
+
+| Document | Content | Read | PDF |
+|---|---|---|---|
+| **User manual** | Installing the app, running an observation, reading the results, sending data to the Raspberry Pi, troubleshooting | [Markdown](docs/MANUAL_USUARIO.md) | [PDF](docs/pdf/Manual_de_usuario_SkyShower.pdf) |
+| **Technical manual** | Architecture, technologies, data sources, methodology, mathematical models, algorithms, deployment | [Markdown](docs/MANUAL_TECNICO.md) | [PDF](docs/pdf/Manual_tecnico_SkyShower.pdf) |
+| **Statistical validation** | Data used, tests, results, assumptions, limitations and conclusions | [Markdown](docs/VALIDACION_ESTADISTICA.md) | [PDF](docs/pdf/Validacion_estadistica_SkyShower.pdf) |
+
+---
+
+## 🗂️ Open data
+
+Every real capture session used in the analysis is published in **[`datasets/`](datasets/)**: frame-by-frame logs, every detected event with a lossless crop, and the session metadata. The README in that folder documents each column.
+
+| Session | Duration | Events |
+|---|---|---|
+| December 3 | 1 h 01 min | 7 |
+| December 10, overnight | 5 h 48 min | 44 |
+| December 10, morning | 1 h 29 min | 10 |
+
+Reproduce every statistical result with the same code that runs on the station:
+
+```bash
+pip install -r RaspberryPi/requirements.txt
+python datasets/validacion/reproducir_validacion.py
+```
 
 ---
 
