@@ -107,7 +107,7 @@ Particle arrivals are rare, independent and happen at a constant average rate, w
 
 ---
 
-## 🏗️ System architecture
+## 🧩 System architecture
 
 ```text
 iPhone 15 Pro Max · CosmoPix                 Raspberry Pi 4 · Python
@@ -170,7 +170,7 @@ The project documentation is written in Spanish, the language of the course. Eac
 
 ---
 
-## 🗂️ Open data
+## 📦 Open data
 
 Every real capture session used in the analysis is published in **[`datasets/`](datasets/)**: frame-by-frame logs, every detected event with a lossless crop, and the session metadata. The README in that folder documents each column.
 
