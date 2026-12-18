@@ -323,7 +323,7 @@ usa la biblioteca estándar de Python.
 ### Raspberry Pi
 
 ```bash
-git clone https://github.com/MxnuForget/PEP3-2026-ANDCORE.git ~/ANDCORE/repo
+git clone https://github.com/MxnuForget/PEP3-2026-SKYSHOWER.git ~/ANDCORE/repo
 cd ~/ANDCORE/repo/RaspberryPi
 python3 -m venv --system-site-packages .venv
 source .venv/bin/activate

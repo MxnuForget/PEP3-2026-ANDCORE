@@ -97,7 +97,7 @@ Comprobar que el ventilador no use esos pines.
 ```bash
 ssh <usuario>@<ip-de-la-raspberry>
 cd ~/ANDCORE
-git clone https://github.com/MxnuForget/PEP3-2026-ANDCORE.git repo   # la primera vez
+git clone https://github.com/MxnuForget/PEP3-2026-SKYSHOWER.git repo   # la primera vez
 cd repo/RaspberryPi                                                  # luego: git pull
 python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
