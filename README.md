@@ -109,13 +109,26 @@ Los datos que genera la app (CSV y PNG) se copian a la Raspberry Pi y se analiza
 
 Toda la documentación de la app está en el [README de CosmoPix](CosmoPix/README.md) y en su [arquitectura](CosmoPix/docs/ARQUITECTURA.md).
 
+## 🎤 Defensa del proyecto
+
+| Material | Archivo |
+|---|---|
+| Presentación | [CosmoPix: un detector de rayos cósmicos en tu bolsillo](<CosmoPix/docs/defensa/CosmoPix Un detector de rayos cosmicos en tu bolsillo.pdf>) |
+| Guion de la exposición | [Guion de la defensa de CosmoPix](<CosmoPix/docs/defensa/Guion de la defensa de CosmoPix.pdf>) |
+
+| Parte | Contenido | Expuso |
+|---|---|---|
+| 1 | Introducción: qué es un rayo cósmico, video, nuestro proyecto, LAGO, nuestra historia, cómo funciona y lo que encontramos | Emanuel Flores Torrico |
+| 2 | La estadística: variable, tasa, intervalo de confianza, predicción, prueba χ², dispersión y homogeneidad | Jhenny Puma Velásquez |
+| 3 | Margen de error, el sistema, visión a futuro y despedida | Marcelo Andrés Gantier Rodríguez |
+
 ## Organización del repositorio
 
 ```text
 PEP3-2026-ANDCORE/
 ├── ANDCORE/          Documento del proyecto, presentación y planificación (Gantt)
 ├── docs/             Configuración y evidencias de la Raspberry Pi
-├── CosmoPix/         App iOS (Xcode) que usa la cámara del iPhone como sensor
+├── CosmoPix/         App iOS (Xcode) que usa la cámara del iPhone como sensor; en docs/defensa, la presentación y el guion de la defensa
 ├── RaspberryPi/      Estación en Python: BME280, verificación OpenCV, estadística y dashboard
 └── README.md
 ```
@@ -216,7 +229,7 @@ Instrucciones de instalación y uso en [RaspberryPi/README.md](RaspberryPi/READM
 - Soldar los pines del BME280, conectarlo y probarlo en la Raspberry Pi.
 - Nuevas sesiones con el BME280 registrando al mismo tiempo, para la regresión con presión y temperatura.
 - Acumular más horas de captura para aplicar la prueba χ² y reducir el intervalo de confianza.
-- Informe final y presentación.
+- Informe final.
 - Fase 2 (próximo año): NASA NeoWs, meteoros, red de estaciones.
 
 ## Fuentes de datos
