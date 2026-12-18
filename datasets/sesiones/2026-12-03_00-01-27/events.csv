@@ -1,0 +1,8 @@
+event_id,frame_index,t_seconds,x,y,n_pixels,width,height,peak,integral,elongation,kind,crop_file,frame_file,peak_pixel
+1,3156,1577.9644,3616.92,630.82,16,5,5,181,928.8,1.254,puntual,events/event_0001.png,frames/frame_003156.png,2547809
+2,3194,1596.9640,3302.75,2545.43,67,14,10,222,3061.3,1.703,puntual,events/event_0002.png,frames/frame_003194.png,10264743
+3,4144,2071.9534,1845.52,1547.98,123,33,7,175,5522.0,9.611,traza,events/event_0003.png,frames/frame_004144.png,6243389
+4,4188,2093.9529,274.01,1.80,22,7,6,164,1804.2,2.634,traza,events/event_0004.png,frames/frame_004188.png,12369
+5,6555,3277.4264,1083.80,2835.09,25,7,5,105,1262.8,1.330,puntual,events/event_0005.png,frames/frame_006555.png,11431804
+6,7030,3514.9211,367.00,1649.02,5,3,3,79,372.0,1.006,puntual,events/event_0006.png,frames/frame_007030.png,6653167
+7,7250,3624.9186,359.96,1467.97,5,3,3,46,197.0,1.031,puntual,events/event_0007.png,frames/frame_007250.png,5915304

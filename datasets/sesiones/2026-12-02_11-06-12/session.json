@@ -1,0 +1,33 @@
+{
+  "appVersion" : "1.0 (1)",
+  "deviceModel" : "iPhone16,2",
+  "directoryName" : "2026-12-02_11-06-12",
+  "droppedFrameCount" : 0,
+  "endDate" : "2026-12-02T15:11:14Z",
+  "endReason" : "Prueba automática completada",
+  "frameCount" : 602,
+  "id" : "E9AE4EF2-4809-4D9E-885A-D091404FC231",
+  "maxLuminance" : 241,
+  "meanLuminance" : 0.2373521864643178,
+  "requestedExposureSeconds" : 0.5,
+  "saveEveryNthFrame" : 10,
+  "savedFrameCount" : 61,
+  "settings" : {
+    "cameraName" : "Back Camera",
+    "exposureSeconds" : 0.5,
+    "focusLocked" : true,
+    "frameDurationSeconds" : 0.5,
+    "hdrOff" : true,
+    "height" : 3024,
+    "iso" : 12320,
+    "lowLightBoostOff" : true,
+    "pixelFormat" : "420f (YUV 4:2:0 full range, plano Y 8 bits)",
+    "stabilizationOff" : true,
+    "whiteBalanceLocked" : true,
+    "width" : 4032
+  },
+  "startDate" : "2026-12-02T15:06:12Z",
+  "systemVersion" : "27.2.1",
+  "thermalStateEnd" : "Templado",
+  "thermalStateStart" : "Templado"
+}

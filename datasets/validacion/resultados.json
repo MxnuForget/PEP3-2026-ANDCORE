@@ -1,0 +1,190 @@
+{
+  "intervalo_s": 300,
+  "sesiones": {
+    "2026-12-03_00-01-27": {
+      "nombre": "Sesión de 1 hora (3 dic)",
+      "inicio_utc": "2026-12-03T04:01:27+00:00",
+      "frames_analizados": 7377,
+      "exposicion_h": 1.025,
+      "eventos": 7,
+      "trazas": 2,
+      "pixeles_calientes_mapeados": 2623,
+      "destellos_de_pixeles_calientes_descartados": 4576,
+      "tasa_h": 6.832,
+      "ic95_garwood_h": [
+        2.75,
+        14.08
+      ],
+      "error_relativo": 0.378,
+      "intervalos_5min": {
+        "completos": 12,
+        "incompletos_descartados": 1,
+        "eventos": 6,
+        "exposicion_h": 0.999
+      },
+      "dispersion": {
+        "media": 0.5,
+        "varianza": 0.636,
+        "varianza_sobre_media": 1.273,
+        "D": 14.0,
+        "gl": 11,
+        "zona_aceptacion_95": [
+          3.8,
+          21.9
+        ],
+        "p_dos_colas": 0.466
+      },
+      "chi2_bondad_ajuste": "No aplicable: No hay categorías suficientes para chi-cuadrado."
+    },
+    "2026-12-10_03-10-51": {
+      "nombre": "Sesión de toda la noche (10 dic)",
+      "inicio_utc": "2026-12-10T07:10:51+00:00",
+      "frames_analizados": 41711,
+      "exposicion_h": 5.793,
+      "eventos": 44,
+      "trazas": 6,
+      "pixeles_calientes_mapeados": 35705,
+      "destellos_de_pixeles_calientes_descartados": 28371,
+      "tasa_h": 7.595,
+      "ic95_garwood_h": [
+        5.52,
+        10.2
+      ],
+      "error_relativo": 0.151,
+      "intervalos_5min": {
+        "completos": 69,
+        "incompletos_descartados": 1,
+        "eventos": 44,
+        "exposicion_h": 5.749
+      },
+      "dispersion": {
+        "media": 0.638,
+        "varianza": 0.705,
+        "varianza_sobre_media": 1.106,
+        "D": 75.18,
+        "gl": 68,
+        "zona_aceptacion_95": [
+          47.1,
+          92.7
+        ],
+        "p_dos_colas": 0.514
+      },
+      "chi2_bondad_ajuste": {
+        "clases": [
+          "0",
+          "1",
+          "2+"
+        ],
+        "observadas": [
+          36,
+          26,
+          7
+        ],
+        "esperadas": [
+          36.47,
+          23.25,
+          9.28
+        ],
+        "chi2": 0.889,
+        "gl": 1,
+        "critico_0_05": 3.84,
+        "p": 0.346
+      }
+    },
+    "2026-12-10_10-13-01": {
+      "nombre": "Sesión de la mañana (10 dic)",
+      "inicio_utc": "2026-12-10T14:13:01+00:00",
+      "frames_analizados": 10644,
+      "exposicion_h": 1.478,
+      "eventos": 10,
+      "trazas": 1,
+      "pixeles_calientes_mapeados": 40072,
+      "destellos_de_pixeles_calientes_descartados": 8313,
+      "tasa_h": 6.764,
+      "ic95_garwood_h": [
+        3.24,
+        12.44
+      ],
+      "error_relativo": 0.316,
+      "intervalos_5min": {
+        "completos": 17,
+        "incompletos_descartados": 1,
+        "eventos": 9,
+        "exposicion_h": 1.416
+      },
+      "dispersion": {
+        "media": 0.529,
+        "varianza": 0.39,
+        "varianza_sobre_media": 0.736,
+        "D": 11.78,
+        "gl": 16,
+        "zona_aceptacion_95": [
+          6.9,
+          28.8
+        ],
+        "p_dos_colas": 0.482
+      },
+      "chi2_bondad_ajuste": "No aplicable: No hay categorías suficientes para chi-cuadrado."
+    }
+  },
+  "prediccion_noche": {
+    "P_al_menos_5_en_1h": 0.8747,
+    "P_al_menos_1_en_10min": 0.718
+  },
+  "homogeneidad_3dic_vs_noche": {
+    "observados": [
+      7,
+      44
+    ],
+    "esperados": [
+      7.67,
+      43.33
+    ],
+    "tasa_combinada_h": 7.48,
+    "chi2": 0.068,
+    "gl": 1,
+    "p": 0.794,
+    "ic95_combinada_h": [
+      5.57,
+      9.84
+    ]
+  },
+  "homogeneidad_noche_vs_manana": {
+    "observados": [
+      44,
+      9
+    ],
+    "esperados": [
+      42.59,
+      10.41
+    ],
+    "tasa_combinada_h": 7.352,
+    "chi2": 0.238,
+    "gl": 1,
+    "p": 0.626,
+    "ic95_combinada_h": [
+      5.51,
+      9.62
+    ]
+  },
+  "homogeneidad_tres_sesiones": {
+    "observados": [
+      7,
+      44,
+      9
+    ],
+    "esperados": [
+      7.47,
+      42.21,
+      10.32
+    ],
+    "tasa_combinada_h": 7.287,
+    "chi2": 0.274,
+    "gl": 2,
+    "p": 0.872,
+    "ic95_combinada_h": [
+      5.56,
+      9.38
+    ]
+  }
+}

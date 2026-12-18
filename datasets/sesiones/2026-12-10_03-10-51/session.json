@@ -1,0 +1,53 @@
+{
+  "appVersion" : "1.0 (1)",
+  "detection" : {
+    "candidateCount" : 44,
+    "exposedSeconds" : 20855.5,
+    "framesAnalyzed" : 41711,
+    "framesSkipped" : 8,
+    "hotPixelCount" : 35705,
+    "hotPixelEventCount" : 28371,
+    "parameters" : {
+      "absoluteThreshold" : 30,
+      "growFraction" : 0.4,
+      "hotPixelLevel" : 10,
+      "hotPixelMinFrames" : 3,
+      "lightLeakMean" : 25,
+      "maxSeedsPerFrame" : 200,
+      "minClusterPixels" : 1,
+      "saveCandidateFrames" : true,
+      "sigmaK" : 5
+    },
+    "trackCount" : 6
+  },
+  "deviceModel" : "iPhone16,2",
+  "directoryName" : "2026-12-10_03-10-51",
+  "droppedFrameCount" : 0,
+  "endDate" : "2026-12-10T12:58:31Z",
+  "endReason" : "Detenida por el usuario",
+  "frameCount" : 41719,
+  "id" : "A838954F-D88F-448F-A656-BA1F6B573445",
+  "maxLuminance" : 255,
+  "meanLuminance" : 0.21090247390073863,
+  "requestedExposureSeconds" : 0.5,
+  "saveEveryNthFrame" : 10,
+  "savedFrameCount" : 4210,
+  "settings" : {
+    "cameraName" : "Back Camera",
+    "exposureSeconds" : 0.5,
+    "focusLocked" : true,
+    "frameDurationSeconds" : 0.5,
+    "hdrOff" : true,
+    "height" : 3024,
+    "iso" : 12320,
+    "lowLightBoostOff" : true,
+    "pixelFormat" : "420f (YUV 4:2:0 full range, plano Y 8 bits)",
+    "stabilizationOff" : true,
+    "whiteBalanceLocked" : true,
+    "width" : 4032
+  },
+  "startDate" : "2026-12-10T07:10:51Z",
+  "systemVersion" : "27.2.1",
+  "thermalStateEnd" : "Normal",
+  "thermalStateStart" : "Normal"
+}
